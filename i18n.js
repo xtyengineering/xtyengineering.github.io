@@ -256,6 +256,8 @@
     ["焊接工程师 · 高强钢", "WELDING ENGINEER · HIGH-STRENGTH STEEL"],
     ["从焊接冶金到结构", "From weld metallurgy to structural "],
     ["性能。", "performance."],
+    ["从焊接冶金到", "From weld metallurgy to "],
+    ["结构性能。", "structural performance."],
     ["围绕高强钢焊接、工艺评定和质量保证的研究、技术指引与工程观察。", "Research, technical guidance and engineering insights on high-strength steel welding, procedure qualification and quality assurance."],
     ["查看精选项目", "View selected work"],
     ["阅读博客", "Read the Blog"],
