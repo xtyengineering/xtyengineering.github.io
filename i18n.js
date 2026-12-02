@@ -284,6 +284,10 @@
     ["试验与检验", "Testing & inspection"],
     ["力学试验、断裂评估、无损检测策略与失效分析。", "Mechanical testing, fracture assessment, NDT strategy and failure investigation."],
     ["精选文章", "Featured writing"],
+    ["02 · 工艺策划", "02 · PROCESS PLANNING"],
+    ["05 · 焊接实施", "05 · WELDING EXECUTION"],
+    ["06 · 检验与返修", "06 · INSPECTION & REPAIR"],
+    ["浏览焊接流程", "Browse the welding workflow"],
     ["这里展示三篇基础文章；完整的高强钢焊接知识体系收录在博客中。", "Three cornerstone articles are shown here. The complete high-strength steel welding knowledge system lives in the Blog."],
     ["为什么碳当量不能单独决定预热温度", "Why Carbon Equivalent Cannot Decide Preheat"],
     ["CEV、CET 和 Pcm 能说明什么，又不能说明什么。", "What CEV, CET and Pcm reveal—and what they cannot."],
@@ -349,7 +353,16 @@
     "ctod-eca.html": ["CTOD Testing and Engineering Critical Assessment · XIAO Tingyu", "CTOD 试验与工程临界评定 · XIAO Tingyu"],
     "weld-hardness.html": ["Hardness Testing of Welded Joints · XIAO Tingyu", "焊接接头硬度试验 · XIAO Tingyu"],
     "ndt-acceptance.html": ["Weld NDT: Method, Testing Level and Acceptance Level · XIAO Tingyu", "焊缝无损检测：方法、检测等级与验收等级 · XIAO Tingyu"],
-    "hong-kong-weld-inspection.html": ["Weld Inspection under the Hong Kong Steel Code · XIAO Tingyu", "香港《钢结构规范》下的焊缝检验 · XIAO Tingyu"]
+    "hong-kong-weld-inspection.html": ["Weld Inspection under the Hong Kong Steel Code · XIAO Tingyu", "香港《钢结构规范》下的焊缝检验 · XIAO Tingyu"],
+    "welding-requirements-review.html": ["Welding Requirements Review Before Fabrication · XIAO Tingyu", "开工前的焊接要求审查 · XIAO Tingyu"],
+    "welder-operator-qualification.html": ["Welder and Welding-Operator Qualification · XIAO Tingyu", "焊工与焊接操作员资格 · XIAO Tingyu"],
+    "fit-up-tack-welding.html": ["Fit-up and Tack Welding Control · XIAO Tingyu", "组对与定位焊控制 · XIAO Tingyu"],
+    "preheat-interpass-control.html": ["Preheat and Interpass Temperature Control · XIAO Tingyu", "预热与层间温度控制 · XIAO Tingyu"],
+    "weld-repair-nonconformance.html": ["Weld Nonconformance and Repair · XIAO Tingyu", "焊缝不符合与返修 · XIAO Tingyu"],
+    "material-weld-traceability.html": ["Material and Weld Traceability · XIAO Tingyu", "材料与焊缝可追溯性 · XIAO Tingyu"],
+    "welding-handover-dossier.html": ["Welding Handover Dossier · XIAO Tingyu", "焊接交付资料包 · XIAO Tingyu"],
+    "welding-quality-system.html": ["What a Welding Quality System Controls · XIAO Tingyu", "焊接质量体系控制什么 · XIAO Tingyu"],
+    "lifecycle-article.html": ["Welding Workflow Article · XIAO Tingyu", "焊接流程文章 · XIAO Tingyu"]
   };
 
   const file = location.pathname.split("/").pop() || "index.html";
@@ -358,7 +371,7 @@
   const nodes = [];
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
-      return node.parentElement?.closest("script, style") || !node.nodeValue.trim()
+      return node.parentElement?.closest("script, style, [data-i18n-ignore]") || !node.nodeValue.trim()
         ? NodeFilter.FILTER_REJECT
         : NodeFilter.FILTER_ACCEPT;
     }
