@@ -3,25 +3,96 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Welding Engineering Blog · XIAO Tingyu</title>
-  <meta name="description" content="Welding engineering articles organised by weldability, high-strength steel, procedure qualification, testing and inspection.">
-  <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="dark.css?v=20260928-11">
+  <meta name="description" content="Welding engineering articles organised around the complete workflow from requirements and qualification to production, inspection, repair and handover.">
+  <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="dark.css?v=20261202-2">
   <link rel="icon" href="favicon.svg?v=20260929-4" type="image/svg+xml">
   <script>document.documentElement.classList.add("i18n-loading")</script>
-  <script src="blog-nav.js?v=20260929-2" defer></script><script src="i18n.js?v=20260928-17" defer></script>
+  <script src="blog-nav.js?v=20261202-2" defer></script><script src="i18n.js?v=20261202-2" defer></script>
 </head>
 <body>
   <a href="#main" class="skip">Skip to content</a>
   <header><div class="wrap nav"><a class="wordmark" href="./" aria-label="XIAO Tingyu home"><span class="initials">T.X</span></a><nav aria-label="Primary navigation"><a href="./">Home</a><a href="projects.html">Projects</a><a href="toolkit.html">Toolkit</a><a href="about.html">About</a></nav></div></header>
   <main id="main">
-    <div class="wrap page-head blog-head"><div class="eyebrow">WELDING ENGINEERING KNOWLEDGE</div><h1>Explore by engineering topic.</h1><p>The knowledge system is organised into four modules. Choose a topic, then go deeper through focused articles—one engineering question at a time.</p></div>
-    <section class="wrap home-section"><div class="home-section-head"><h2>Knowledge modules</h2><p>Eurocodes and EN/ISO form the main framework, with Hong Kong practice and AWS compared where useful.</p></div>
-      <div class="expertise-grid">
-        <article class="expertise-card"><span>01</span><h3><a href="blog-weldability.html">Weldability &amp; Metallurgy</a></h3><p>Heat input, carbon equivalent, t8/5 cooling time, HAZ behaviour and hydrogen cracking.</p><a class="read" href="blog-weldability.html">Open module <span>→</span></a></article>
-        <article class="expertise-card"><span>02</span><h3><a href="blog-high-strength-steel.html">High-Strength Steel &amp; Joint Design</a></h3><p>S690/S960 welding, Z-quality steel, lamellar tearing and weld-metal strength matching.</p><a class="read" href="blog-high-strength-steel.html">Open module <span>→</span></a></article>
-        <article class="expertise-card"><span>03</span><h3><a href="blog-qualification.html">Procedures &amp; Qualification</a></h3><p>pWPS, WPS, WPQR/PQR, qualification variables and the resulting range of qualification.</p><a class="read" href="blog-qualification.html">Open module <span>→</span></a></article>
-        <article class="expertise-card"><span>04</span><h3><a href="blog-testing-inspection.html">Testing &amp; Inspection</a></h3><p>CTOD, hardness, NDT acceptance and Hong Kong inspection practice.</p><a class="read" href="blog-testing-inspection.html">Open module <span>→</span></a></article>
+    <div class="lang-en-content" data-i18n-ignore>
+      <div class="wrap page-head blog-head"><div class="eyebrow">WELDING ENGINEERING KNOWLEDGE</div><h1>Follow the complete welding workflow.</h1><p>Seven stages connect requirements, materials, qualification, production, inspection, repair and handover. Each question opens one focused article.</p></div>
+      <div class="wrap lifecycle">
+        <section class="lifecycle-stage"><div><div class="lifecycle-stage-label">01 · INPUTS</div><h2>Requirements &amp; materials</h2><p class="lifecycle-stage-intro">Fix the governing documents and material basis before selecting a welding solution.</p></div><div class="question-grid">
+          <a class="question-card" href="lifecycle-article.html?topic=requirements"><h3>What must be confirmed before welding planning starts?</h3><p>Contract, code edition, drawings, service conditions and responsibilities.</p></a>
+          <a class="question-card" href="q690qe-grade.html"><h3>What does Q690qE actually tell you about the steel?</h3><p>Grade designation, thickness, delivery condition and supplementary requirements.</p></a>
+          <a class="question-card" href="z-quality-lamellar-tearing.html"><h3>When are Z-quality steel and parent-plate UT needed?</h3><p>Through-thickness strain, joint detail, laminations and traceable selection.</p></a>
+        </div></section>
+        <section class="lifecycle-stage"><div><div class="lifecycle-stage-label">02 · PLANNING</div><h2>Joint &amp; process planning</h2><p class="lifecycle-stage-intro">Translate design intent into a weldable joint, process route and consumable strategy.</p></div><div class="question-grid">
+          <a class="question-card" href="high-strength-welding-processes.html"><h3>Which welding process and consumable suit high-strength steel?</h3><p>Process capability, productivity, toughness, hydrogen and access.</p></a>
+          <a class="question-card" href="strength-matching.html"><h3>Should weld metal match, overmatch or undermatch the parent steel?</h3><p>Design demand, deformation, toughness and qualification evidence.</p></a>
+          <a class="question-card" href="carbon-equivalent-preheat.html"><h3>Can carbon equivalent determine preheat by itself?</h3><p>Why composition is only one part of the cracking assessment.</p></a>
+        </div></section>
+        <section class="lifecycle-stage"><div><div class="lifecycle-stage-label">03 · QUALIFICATION</div><h2>Procedure &amp; personnel qualification</h2><p class="lifecycle-stage-intro">Prove that the procedure and the people operating it cover the production work.</p></div><div class="question-grid">
+          <a class="question-card" href="wps-pqr.html"><h3>What are pWPS, WPS and WPQR/PQR each for?</h3><p>Instructions, qualification evidence and production control.</p></a>
+          <a class="question-card" href="wps-essential-variables.html"><h3>When does a production change require requalification?</h3><p>Materials, thickness, process, position, consumables and thermal controls.</p></a>
+          <a class="question-card" href="lifecycle-article.html?topic=personnel"><h3>Does a qualified WPS mean any welder may use it?</h3><p>Separate the procedure, welder, operator and task-specific competence.</p></a>
+        </div></section>
+        <section class="lifecycle-stage"><div><div class="lifecycle-stage-label">04 · PREPARATION</div><h2>Production preparation</h2><p class="lifecycle-stage-intro">Control identity, fit-up, temporary welds, consumables and temperature before the main weld.</p></div><div class="question-grid">
+          <a class="question-card" href="lifecycle-article.html?topic=fit-up"><h3>Why can fit-up and tack welds decide final weld quality?</h3><p>Root condition, restraint, temporary weld quality and inspection access.</p></a>
+          <a class="question-card" href="hydrogen-cracking.html"><h3>What does low-hydrogen control require in the workshop?</h3><p>Storage, issue, exposure, clean joints and delayed-cracking awareness.</p></a>
+          <a class="question-card" href="lifecycle-article.html?topic=temperature"><h3>Where and when should preheat and interpass temperature be measured?</h3><p>Location, timing, instruments, records and upper/lower limits.</p></a>
+        </div></section>
+        <section class="lifecycle-stage"><div><div class="lifecycle-stage-label">05 · EXECUTION</div><h2>Welding execution &amp; monitoring</h2><p class="lifecycle-stage-intro">Keep the qualified thermal and operational window under real production conditions.</p></div><div class="question-grid">
+          <a class="question-card" href="heat-input.html"><h3>Are arc energy and heat input the same value?</h3><p>Units, travel speed, efficiency and code convention.</p></a>
+          <a class="question-card" href="t8-5-cooling-time.html"><h3>Why does t8/5 explain more than heat input alone?</h3><p>Geometry, thickness, preheat, sequence and HAZ response.</p></a>
+          <a class="question-card" href="s960-welding.html"><h3>Why does S960 need a qualified thermal window?</h3><p>Strength, toughness, hardness and softened HAZ risk.</p></a>
+        </div></section>
+        <section class="lifecycle-stage"><div><div class="lifecycle-stage-label">06 · VERIFICATION</div><h2>Inspection, testing &amp; repair</h2><p class="lifecycle-stage-intro">Verify the weld at the right time, apply the right acceptance rule and control every repair.</p></div><div class="question-grid">
+          <a class="question-card" href="ndt-acceptance.html"><h3>How are NDT method, testing level and acceptance level different?</h3><p>Related decisions that cannot be used interchangeably.</p></a>
+          <a class="question-card" href="hong-kong-weld-inspection.html"><h3>When should final NDT be performed on high-strength steel?</h3><p>Visual testing, hold time, coverage and project approval.</p></a>
+          <a class="question-card" href="lifecycle-article.html?topic=repair"><h3>What must happen before a rejected weld is repaired?</h3><p>Disposition, excavation, approved procedure, re-examination and close-out.</p></a>
+        </div></section>
+        <section class="lifecycle-stage"><div><div class="lifecycle-stage-label">07 · HANDOVER</div><h2>Records, traceability &amp; handover</h2><p class="lifecycle-stage-intro">Turn scattered certificates and reports into an evidence chain that survives audit and service.</p></div><div class="question-grid">
+          <a class="question-card" href="lifecycle-article.html?topic=traceability"><h3>How should material, weld, welder and NDT records be linked?</h3><p>Identifiers, weld maps, cut-piece transfer and status control.</p></a>
+          <a class="question-card" href="lifecycle-article.html?topic=handover"><h3>What belongs in a welding handover dossier?</h3><p>Approved procedures, qualifications, production records, NDT and repair closure.</p></a>
+          <a class="question-card" href="lifecycle-article.html?topic=quality-system"><h3>What does a welding quality system control beyond inspection?</h3><p>Review, coordination, equipment, consumables, subcontracting and records.</p></a>
+        </div></section>
       </div>
-    </section>
+    </div>
+    <div class="lang-zh-content" data-i18n-ignore>
+      <div class="wrap page-head blog-head"><div class="eyebrow">焊接工程知识</div><h1>沿完整焊接流程查找问题。</h1><p>七个阶段把要求、材料、评定、生产、检验、返修与交付连接起来；每个问题对应一篇独立文章。</p></div>
+      <div class="wrap lifecycle">
+        <section class="lifecycle-stage"><div><div class="lifecycle-stage-label">01 · 输入条件</div><h2>要求与材料</h2><p class="lifecycle-stage-intro">选择焊接方案前，先明确适用文件与材料基础。</p></div><div class="question-grid">
+          <a class="question-card" href="lifecycle-article.html?topic=requirements"><h3>开始焊接策划前必须确认什么？</h3><p>合同、规范版本、图纸、服役条件与职责分工。</p></a>
+          <a class="question-card" href="q690qe-grade.html"><h3>Q690qE 牌号究竟说明了什么？</h3><p>牌号含义、厚度、交货状态与附加要求。</p></a>
+          <a class="question-card" href="z-quality-lamellar-tearing.html"><h3>何时需要 Z 向钢和母材超声检测？</h3><p>厚度方向应变、接头构造、分层与选材依据。</p></a>
+        </div></section>
+        <section class="lifecycle-stage"><div><div class="lifecycle-stage-label">02 · 工艺策划</div><h2>接头与工艺策划</h2><p class="lifecycle-stage-intro">把设计意图转化为可焊接的接头、工艺路线和焊材方案。</p></div><div class="question-grid">
+          <a class="question-card" href="high-strength-welding-processes.html"><h3>高强钢应选择哪种焊接方法和焊材？</h3><p>工艺能力、效率、韧性、氢与可达性。</p></a>
+          <a class="question-card" href="strength-matching.html"><h3>焊缝金属应该等强、超强还是低匹配？</h3><p>设计需求、变形、韧性与评定证据。</p></a>
+          <a class="question-card" href="carbon-equivalent-preheat.html"><h3>碳当量能否单独决定预热温度？</h3><p>为什么化学成分只是裂纹评估的一部分。</p></a>
+        </div></section>
+        <section class="lifecycle-stage"><div><div class="lifecycle-stage-label">03 · 资格评定</div><h2>工艺与人员资格</h2><p class="lifecycle-stage-intro">证明工艺和执行人员均覆盖实际生产工作。</p></div><div class="question-grid">
+          <a class="question-card" href="wps-pqr.html"><h3>pWPS、WPS 与 WPQR/PQR 分别有什么作用？</h3><p>操作指令、评定证据与生产控制。</p></a>
+          <a class="question-card" href="wps-essential-variables.html"><h3>生产条件发生什么变化时需要重新评定？</h3><p>材料、厚度、方法、位置、焊材与热控制。</p></a>
+          <a class="question-card" href="lifecycle-article.html?topic=personnel"><h3>有合格 WPS 是否代表任何焊工都能使用？</h3><p>区分工艺、焊工、操作员与岗位能力。</p></a>
+        </div></section>
+        <section class="lifecycle-stage"><div><div class="lifecycle-stage-label">04 · 生产准备</div><h2>生产准备</h2><p class="lifecycle-stage-intro">主焊前控制标识、组对、临时焊缝、焊材与温度。</p></div><div class="question-grid">
+          <a class="question-card" href="lifecycle-article.html?topic=fit-up"><h3>为什么组对与定位焊会决定最终焊缝质量？</h3><p>根部条件、拘束、临时焊缝质量与检验空间。</p></a>
+          <a class="question-card" href="hydrogen-cracking.html"><h3>车间里的低氢控制具体包括什么？</h3><p>储存、领用、暴露、接头清洁与延迟裂纹意识。</p></a>
+          <a class="question-card" href="lifecycle-article.html?topic=temperature"><h3>预热和层间温度应在何时、何处测量？</h3><p>位置、时机、仪器、记录以及上下限。</p></a>
+        </div></section>
+        <section class="lifecycle-stage"><div><div class="lifecycle-stage-label">05 · 焊接实施</div><h2>焊接实施与监控</h2><p class="lifecycle-stage-intro">在真实生产条件下保持经评定的热过程与操作窗口。</p></div><div class="question-grid">
+          <a class="question-card" href="heat-input.html"><h3>电弧能量与热输入是同一个数值吗？</h3><p>单位、焊速、效率与规范语境。</p></a>
+          <a class="question-card" href="t8-5-cooling-time.html"><h3>为什么 t8/5 比单看热输入更有解释力？</h3><p>几何、厚度、预热、顺序与热影响区响应。</p></a>
+          <a class="question-card" href="s960-welding.html"><h3>为什么 S960 需要经验证的热过程窗口？</h3><p>强度、韧性、硬度与热影响区软化风险。</p></a>
+        </div></section>
+        <section class="lifecycle-stage"><div><div class="lifecycle-stage-label">06 · 检验验证</div><h2>检验、试验与返修</h2><p class="lifecycle-stage-intro">在正确时间验证焊缝，采用正确验收规则，并控制每次返修。</p></div><div class="question-grid">
+          <a class="question-card" href="ndt-acceptance.html"><h3>无损检测方法、检测等级和验收等级有何不同？</h3><p>三个彼此相关但不能互换的决定。</p></a>
+          <a class="question-card" href="hong-kong-weld-inspection.html"><h3>高强钢最终无损检测应在何时进行？</h3><p>目视检测、等待时间、覆盖范围与项目批准。</p></a>
+          <a class="question-card" href="lifecycle-article.html?topic=repair"><h3>不合格焊缝返修前必须完成什么？</h3><p>处置、清除、批准工艺、复检与关闭。</p></a>
+        </div></section>
+        <section class="lifecycle-stage"><div><div class="lifecycle-stage-label">07 · 交付</div><h2>记录、追溯与交付</h2><p class="lifecycle-stage-intro">把分散的证书与报告形成能够经受审核和服役追溯的证据链。</p></div><div class="question-grid">
+          <a class="question-card" href="lifecycle-article.html?topic=traceability"><h3>材料、焊缝、焊工和 NDT 记录如何关联？</h3><p>标识、焊缝图、切割件移植与状态控制。</p></a>
+          <a class="question-card" href="lifecycle-article.html?topic=handover"><h3>焊接交付资料包应包括什么？</h3><p>批准工艺、人员资格、生产记录、NDT 与返修关闭。</p></a>
+          <a class="question-card" href="lifecycle-article.html?topic=quality-system"><h3>焊接质量体系除了检验还控制什么？</h3><p>审查、协调、设备、焊材、分包与记录。</p></a>
+        </div></section>
+      </div>
+    </div>
   </main>
   <footer><div class="wrap footer-grid"><div>Welding, materials &amp; the structures they make possible.</div><div><a href="about.html">About</a><a href="mailto:xiaoty89757@gmail.com">Email ↗</a><span>© 2026</span></div></div></footer>
 </body></html>
