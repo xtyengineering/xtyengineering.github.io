@@ -263,7 +263,7 @@
     ["阅读博客", "Read the Blog"],
     ["专业资质", "Professional credentials"],
     ["CEng · MWeldI · MIMMM", "CEng · MWeldI · MIMMM"],
-    ["特许工程及专业会员资格", "Chartered engineering & professional memberships"],
+    ["特许工程师 · 专业会员资格", "Chartered Engineer · Professional memberships"],
     ["MERC 委员 · 2027 年 7 月起任专业委员会委员", "MERC member · Professional Board from July 2027"],
     ["科研环境", "Research environment"],
     ["规范视角", "Code perspective"],
