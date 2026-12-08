@@ -7,7 +7,7 @@
   const blogPages = new Set([
     "blog.html", "blog-weldability.html", "blog-high-strength-steel.html",
     "blog-qualification.html", "blog-testing-inspection.html",
-    "heat-input.html", "carbon-equivalent-preheat.html",
+    "heat-input.html", "welding-parameters-bead-shape.html", "carbon-equivalent-preheat.html",
     "t8-5-cooling-time.html", "hydrogen-cracking.html", "s960-welding.html",
     "q690qe-grade.html", "yield-ratio-structural-steel.html", "transverse-bend-test.html", "z-quality-lamellar-tearing.html", "strength-matching.html", "wps-pqr.html",
     "wps-essential-variables.html", "ctod-eca.html", "weld-hardness.html",

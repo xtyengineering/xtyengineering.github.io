@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>How Welding Current, Voltage and Travel Speed Shape a Weld Bead · XIAO Tingyu</title>
+  <meta name="description" content="How welding current, arc voltage and travel speed interact to affect weld penetration, bead width and reinforcement—with practical limits for high-strength steel.">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="dark.css?v=20261202-2">
+  <link rel="icon" href="favicon.svg?v=20260929-4" type="image/svg+xml">
+  <script>document.documentElement.classList.add("i18n-loading")</script>
+  <script src="blog-nav.js?v=20261209-1" defer></script>
+  <script src="i18n.js?v=20261209-1" defer></script>
+</head>
+<body>
+  <a href="#main" class="skip">Skip to content</a>
+  <header><div class="wrap nav"><a class="wordmark" href="./" aria-label="XIAO Tingyu home"><span class="initials">T.X</span></a><nav aria-label="Primary navigation"><a href="./">Home</a><a href="projects.html">Projects</a><a href="toolkit.html">Toolkit</a><a href="about.html">About</a></nav></div></header>
+
+  <main id="main">
+    <div class="lang-en-content" data-i18n-ignore>
+      <article class="wrap article">
+        <div class="breadcrumb"><a href="blog.html">Blog</a> / Welding execution</div>
+        <div class="meta"><span class="category">WELDING PARAMETERS</span><span>10 MIN READ</span></div>
+        <h1>How Do Welding Current, Voltage and Travel Speed Shape a Weld Bead?</h1>
+        <p class="lead">Why is one weld narrow and deep, another wide and flat, and another visibly over-reinforced? Current, voltage and travel speed matter—but they are coupled variables, not three independent controls.</p>
+        <p class="scope-note">This article explains general trends. It does not provide production parameters or replace a qualified WPS.</p>
+
+        <h2>Start with penetration, width and reinforcement</h2>
+        <p>Bead width is the lateral width of the weld at the parent-metal surface. Penetration is the depth to which the parent metal is melted below the original surface or joint interface. Reinforcement is the weld metal that projects above the parent-metal surface. These are different geometric features: a wider bead is not necessarily a deeper bead, and greater reinforcement does not by itself prove sound fusion.</p>
+
+        <div style="overflow-x:auto"><table>
+          <thead><tr><th>When the parameter increases</th><th>Penetration</th><th>Width</th><th>Reinforcement / profile</th><th>Important condition</th></tr></thead>
+          <tbody>
+            <tr><td>Welding current</td><td>Usually increases; often a strong influence</td><td>May increase slightly or vary with process</td><td>Often increases when deposition also rises</td><td>In constant-voltage wire welding, current is normally coupled to wire-feed speed</td></tr>
+            <tr><td>Arc voltage</td><td>May change little when varied alone; it should not be assumed to decrease</td><td>Usually increases</td><td>Usually wider and flatter; excessive voltage can create defects or instability</td><td>Voltage primarily changes arc length and the arc's coverage area</td></tr>
+            <tr><td>Travel speed</td><td>Usually decreases</td><td>Usually decreases</td><td>Deposition per unit length falls; excessive speed can cause undercut or an irregular bead</td><td>Very low speed is not automatically better</td></tr>
+          </tbody>
+        </table></div>
+        <p>This table indicates direction only. It is not a substitute for procedure qualification or the equipment manufacturer's parameter guidance.</p>
+
+        <h2>Current: usually a strong influence on penetration and deposition</h2>
+        <p>With comparable surrounding conditions, higher current usually increases the arc's melting action on the workpiece, so penetration commonly increases. With consumable-electrode processes, current is also linked to wire melting and deposition rate. If more filler metal enters the same length of weld without a corresponding increase in travel speed, bead size or reinforcement can increase.</p>
+        <p>“Increasing the current” is not always an independent adjustment. On a constant-voltage MIG/MAG power source, the operator normally changes wire-feed speed, which changes current while the power source responds to maintain the set arc length. Contact-tip-to-work distance also changes electrode resistance, actual current and penetration. A panel current reading without wire-feed speed, stickout and measurement context may therefore be insufficient to explain a changed bead.</p>
+        <p>Too little current can leave inadequate fusion capacity. Too much can cause spatter, undercut, burn-through or an excessively large weld pool. Troubleshooting should remain inside the qualified WPS range rather than rely on the rule that “more current gives better penetration.”</p>
+
+        <h2>Voltage: the clearest effect is often bead width and profile</h2>
+        <p>Voltage is closely related to arc length. In common constant-voltage wire processes, increasing voltage usually lengthens the arc and broadens the arc cone, creating a wider, flatter bead. Low voltage can produce a narrow, convex bead; at the extreme, the wire may stub into the workpiece or the arc may become unstable.</p>
+        <p>A common misconception is to call voltage “heat” and assume that increasing it must greatly increase penetration. Lincoln Electric's controlled examples show that, with current, travel speed and electrode diameter held constant in the cited wire-welding conditions, even a large voltage change produced far less change in penetration than in bead width and profile. The defensible conclusion is therefore that voltage primarily affects arc length, width and wetting; its effect on penetration depends on the process and on which other variables change at the same time.</p>
+
+        <h2>Travel speed: changing the time spent per unit length</h2>
+        <p>The faster the arc moves, the less time it usually spends over any point. Energy and deposited metal per unit length therefore tend to decrease, commonly producing a narrower, smaller and shallower bead. Excessive speed can also cause undercut, poor toe transition, lack of fusion or an irregular bead.</p>
+        <p>Slowing down usually increases the weld cross-section per unit length, but the relationship cannot be extended indefinitely. With some processes and parameter combinations, a large molten pool can run ahead of the arc and obstruct direct action on the parent metal. Very low speed can also lead to overlap, slag inclusion, burn-through or an unnecessarily wide heat-affected zone. TWI's guidance for submerged-arc welding similarly treats speed as a variable that must be coordinated with current, voltage, wire arrangement and flux capability.</p>
+
+        <h2>Why the three variables must be read together</h2>
+        <p>If a bead becomes wider, voltage may have increased—but travel speed may have fallen, weaving may have widened, torch angle may have changed, or joint gap may be different. If penetration is inadequate, possible causes extend beyond low current or high speed to polarity, electrode diameter, contact-tip-to-work distance, torch angle, joint preparation, fit-up and whether the arc is actually directed at the root.</p>
+        <p>A reliable comparison asks at least four questions: Is the process and transfer mode the same? Which surrounding conditions were genuinely held constant? Are the recorded values machine settings or measurements made close to the arc? Is the surface observation supported by a macrosection or another appropriate verification method? Surface appearance alone cannot reliably establish internal penetration or fusion.</p>
+
+        <h2>What arc energy and heat input can—and cannot—explain</h2>
+        <p>Current, voltage and travel speed together determine arc energy per unit weld length. Some standards then apply a process-efficiency factor when defining heat input. Even at the same calculated value, however, different current–voltage–speed combinations can produce different arc forces, deposition rates and bead shapes. Pulsed and waveform-controlled processes may also require instantaneous voltage-and-current data rather than the simple product of two average readings.</p>
+        <p>Heat input is therefore useful for defining a thermal-process boundary, but it does not uniquely predict weld geometry. See <a href="heat-input.html">Arc Energy and Heat Input: Definitions, Efficiency and Units</a> for the equation, efficiency factor and terminology used by different standards.</p>
+
+        <h2>Why high-strength steel needs more than an attractive bead</h2>
+        <p>High-strength steel requires control of both bead shape and heat-affected-zone properties. If thermal input is too low and cooling is too rapid, some steels and joint conditions can develop high hardness and greater susceptibility to hydrogen-assisted cold cracking. Excessive thermal input can widen the HAZ, reduce toughness, or create a wider softened region in quenched-and-tempered and some thermomechanically rolled steels.</p>
+        <p>This does not mean that every S690 or S960 product shares one optimum parameter set. SSAB's 2026 <em>Welding of Strenx®</em> guide varies its limits with the actual product, thickness and joint temperature, and considers heat input together with preheat/interpass temperature, consumable and weld sequence. Engineering use must follow the applicable product guidance, governing code and qualified WPS; the trends in this article cannot be converted into production parameters.</p>
+
+        <h2>A more reliable troubleshooting sequence</h2>
+        <ol>
+          <li>Confirm that process, polarity, material, thickness, joint, position and consumable have not changed unnoticed.</li>
+          <li>Check current or wire-feed speed, voltage, travel speed and stickout against the applicable WPS, distinguishing settings from measured values.</li>
+          <li>Observe width, reinforcement, toes and visible imperfections, but do not infer internal penetration from appearance alone.</li>
+          <li>Assess parameter changes together with torch angle, weaving, joint gap, cleanliness and shielding conditions.</li>
+          <li>For high-strength steel, load-carrying structures or a quality dispute, stop trial-and-error adjustment and follow the approved verification and disposition route.</li>
+        </ol>
+        <blockquote>Useful parameter knowledge is not the slogan “current controls penetration, voltage controls width and speed controls size.” It is knowing when those trends apply, when they fail and what evidence can verify them.</blockquote>
+
+        <div class="sources">
+          <h2>References</h2>
+          <p><a href="https://qacd10.lincolnelectric.com/en-GB/Welding-and-Cutting-Resource-Center/Process-and-Theory/Variables-that-Affect-Weld-Penetration" target="_blank" rel="noopener">Lincoln Electric · Variables that Affect Weld Penetration ↗</a></p>
+          <p><a href="https://www.twi-global.com/technical-knowledge/job-knowledge/measurement-of-arc-welding-parameters-139" target="_blank" rel="noopener">TWI · Measurement of Arc Welding Parameters ↗</a></p>
+          <p><a href="https://www.twi-global.com/technical-knowledge/faqs/faq-why-is-there-no-amperage-control-on-a-mig-welding-powersource" target="_blank" rel="noopener">TWI · Why is there no amperage control on a MIG welding power source? ↗</a></p>
+          <p><a href="https://www.twi-global.com/technical-knowledge/faqs/faq-what-is-the-effect-of-travel-speed-in-sa-submerged-arc-welding" target="_blank" rel="noopener">TWI · Effect of travel speed in submerged-arc welding ↗</a></p>
+          <p><a href="https://www.ssab.com/-/media/files/en/strenx/420-en-welding_of_strenx-v1-2026-consid_ab-us_letter-web.pdf" target="_blank" rel="noopener">SSAB · Welding of Strenx®, 2026 ↗</a></p>
+          <p><a href="https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=BFDE6C1E72613DD186A4F021A7E2AB41" target="_blank" rel="noopener">National standard platform · GB/T 3375-1994 ↗</a></p>
+          <p><a href="https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=708B4123AC470E5A50E60EE89D898A92" target="_blank" rel="noopener">National standard platform · GB/T 324-2008 ↗</a></p>
+          <small>Use the code edition, product documentation and qualified procedure applicable to the actual work.</small>
+        </div>
+        <a class="back" href="blog.html">← Back to the welding workflow</a>
+      </article>
+    </div>
+
+    <div class="lang-zh-content" data-i18n-ignore>
+      <article class="wrap article">
+        <div class="breadcrumb"><a href="blog.html">博客</a> / 焊接实施</div>
+        <div class="meta"><span class="category">焊接参数</span><span>约 10 分钟阅读</span></div>
+        <h1>焊接电流、电压和速度如何影响焊缝成形？</h1>
+        <p class="lead">一条焊缝为什么有时窄而深，有时宽而平，有时表面余高明显？电流、电压和焊接速度都很重要，但它们并不是三个彼此独立的旋钮。</p>
+        <p class="scope-note">本文解释一般规律，不提供可直接用于生产的焊接参数，也不能替代经评定的 WPS。</p>
+
+        <h2>先分清熔宽、熔深和余高</h2>
+        <p>熔宽是焊缝在母材表面的横向宽度；熔深是母材从原始表面或接头界面向下熔化的深度；余高是焊缝金属高出母材表面的部分。三者描述的是不同几何特征。焊缝看起来更宽，并不等于熔得更深；余高更大，也不能单独证明熔合良好。</p>
+
+        <div style="overflow-x:auto"><table>
+          <thead><tr><th>参数增加时的常见趋势</th><th>熔深</th><th>熔宽</th><th>余高／外形</th><th>必须同时记住的条件</th></tr></thead>
+          <tbody>
+            <tr><td>焊接电流</td><td>通常增加，影响往往较强</td><td>可能略增或因工艺而异</td><td>熔敷量随之增加时常会增大</td><td>在恒压送丝工艺中，电流通常与送丝速度耦合</td></tr>
+            <tr><td>电弧电压</td><td>单独改变时可能变化不大，不能简单写成必然下降</td><td>通常增加</td><td>焊道更宽、更平；过高可能带来缺欠或不稳定</td><td>本质上主要改变弧长和电弧覆盖范围</td></tr>
+            <tr><td>焊接速度</td><td>通常减小</td><td>通常减小</td><td>单位长度熔敷量下降；过快时可能出现咬边或焊道不规则</td><td>极低速度也未必更好</td></tr>
+          </tbody>
+        </table></div>
+        <p>这张表只适合用来判断方向，不能代替焊接工艺评定或设备参数表。</p>
+
+        <h2>焊接电流：通常先改变熔深，也会改变熔敷</h2>
+        <p>在其他条件相近时，提高电流通常会增加电弧对工件的作用和熔化能力，因此熔深往往增加。对于消耗电极工艺，电流还与焊丝熔化速度、熔敷率相联系；当更多填充金属进入同一段焊缝而速度没有相应提高时，焊缝尺寸或余高也可能增加。</p>
+        <p>但“把电流调大”并不总是一个独立操作。以恒压 MIG/MAG 为例，操作者通常通过送丝速度影响焊接电流，电源再自动响应以维持设定的电弧长度。导电嘴到工件的距离也会改变焊丝电阻、实际电流和熔深。因此，记录了面板电流却没有记录送丝速度、干伸长和测量条件，往往不足以解释焊缝为何变化。</p>
+        <p>电流过小可能使熔合能力不足；过大则可能造成飞溅、咬边、烧穿或过大的熔池。出现问题时，应回到已评定的 WPS 范围内查找原因，而不是用“越大越容易焊透”作为调整原则。</p>
+
+        <h2>电弧电压：最直观的变化通常是宽度和表面轮廓</h2>
+        <p>电压与弧长密切相关。对常见的恒压送丝工艺而言，电压升高通常使电弧变长、弧柱覆盖范围变宽，焊道因而更宽、更平；电压偏低时，焊道可能较窄、较凸，严重时还会出现焊丝顶碰工件或电弧不稳定。</p>
+        <p>一个常见误区是把电压直接叫作“热量”，并认为提高电压就一定显著增加熔深。Lincoln Electric 的示例表明，在电流、速度和焊丝直径保持不变的特定送丝焊条件下，即使电压变化很大，熔深变化仍远小于电流等变量，最明显的差异是焊缝宽度和轮廓。因此，更稳妥的说法是：电压主要影响弧长、熔宽和铺展；它对熔深的影响取决于焊接方法及其他参数如何同时变化。</p>
+
+        <h2>焊接速度：改变单位长度上停留的时间</h2>
+        <p>电弧移动越快，在某一点上停留的时间通常越短，单位长度接受的能量和熔敷金属也往往减少，所以焊缝常见的变化是变窄、变小、熔深降低。速度过快还可能造成咬边、焊趾过渡不良、未熔合或焊道不连续。</p>
+        <p>反过来，降低速度通常会增大单位长度的焊缝截面，但不能无限推导为“越慢熔得越深”。在某些工艺和参数组合下，过大的熔池可能流到电弧前方，妨碍电弧直接作用于母材；还可能引起焊瘤、夹渣、烧穿或过宽的热影响区。TWI 对埋弧焊的说明也强调，速度必须与电流、电压、焊丝布置和焊剂能力配合，而不是单独追求快或慢。</p>
+
+        <h2>为什么三个参数必须一起看</h2>
+        <p>假设一条焊缝变宽：原因可能是电压升高，也可能是速度降低、摆动加宽、焊枪角度改变，或接头间隙发生变化。假设熔深不足：除了电流偏低或速度偏快，还应检查极性、焊丝直径、干伸长、焊枪角度、接头形式、装配间隙以及电弧是否真正对准根部。</p>
+        <p>所以，可靠的比较至少要回答四个问题：焊接方法和熔滴过渡是否相同？除目标参数外，哪些条件确实保持不变？记录的是设备设定值还是靠近电弧的实测值？焊缝外观判断是否得到截面宏观检验或其他适用验证的支持？只看表面照片，很难可靠判断内部熔深和熔合情况。</p>
+
+        <h2>弧能和热输入能解释多少</h2>
+        <p>电流、电压与速度共同决定单位焊缝长度的电弧能量；在某些标准体系中，还要考虑工艺热效率后才称为热输入。不过，即使计算结果相同，不同的电流—电压—速度组合也可能形成不同的电弧力、熔敷率和焊缝形状。脉冲或波形控制工艺还可能需要用瞬时电压与电流计算，而不是简单相乘平均值。</p>
+        <p>因此，热输入适合描述热过程边界，却不能单独预测焊缝几何。关于公式、效率系数和不同标准体系的命名，可另见<a href="heat-input.html">《电弧能量与热输入：定义、效率系数和单位》</a>。</p>
+
+        <h2>用于高强钢时，为什么不能只追求“成形好看”</h2>
+        <p>高强钢不仅要得到合适的焊缝外形，还要控制热影响区的组织和性能。热输入过低、冷却过快时，某些钢种和接头条件下可能出现较高硬度，并增加氢致冷裂纹风险；热输入过高又可能扩大热影响区、降低韧性，或在调质及部分热机械轧制钢中形成更宽的软化区。</p>
+        <p>这并不意味着所有 S690 或 S960 都有一组通用的最佳参数。SSAB 2026 年 Strenx 焊接指南给出的限值随具体产品、厚度、接头温度等条件变化，并明确把热输入、预热／层间温度、焊材和焊接顺序一并考虑。工程应用应以实际产品制造商资料、适用规范和经评定的 WPS 为准，本文中的一般趋势不能转换成生产参数。</p>
+
+        <h2>一个更可靠的排查顺序</h2>
+        <ol>
+          <li>先确认焊接方法、极性、材料、板厚、接头、位置和焊材没有被悄悄改变。</li>
+          <li>再核对电流／送丝速度、电压、速度和干伸长是否在适用 WPS 范围内，并区分设定值与实测值。</li>
+          <li>观察熔宽、余高、焊趾和表面缺欠，但不要仅凭外观推断内部熔深。</li>
+          <li>把参数变化与焊枪角度、摆动、装配间隙、清洁度和保护条件一起分析。</li>
+          <li>若涉及高强钢、承载结构或质量争议，停止经验式试调，按经批准的程序进行验证和处置。</li>
+        </ol>
+        <blockquote>真正有用的参数知识，不是背诵“电流管熔深、电压管熔宽、速度管大小”这三句话，而是知道这些趋势在什么条件下成立、什么时候会失效，以及应当用什么证据验证。</blockquote>
+
+        <div class="sources">
+          <h2>参考资料</h2>
+          <p><a href="https://qacd10.lincolnelectric.com/en-GB/Welding-and-Cutting-Resource-Center/Process-and-Theory/Variables-that-Affect-Weld-Penetration" target="_blank" rel="noopener">Lincoln Electric · Variables that Affect Weld Penetration ↗</a></p>
+          <p><a href="https://www.twi-global.com/technical-knowledge/job-knowledge/measurement-of-arc-welding-parameters-139" target="_blank" rel="noopener">TWI · Measurement of Arc Welding Parameters ↗</a></p>
+          <p><a href="https://www.twi-global.com/technical-knowledge/faqs/faq-why-is-there-no-amperage-control-on-a-mig-welding-powersource" target="_blank" rel="noopener">TWI · Why is there no amperage control on a MIG welding power source? ↗</a></p>
+          <p><a href="https://www.twi-global.com/technical-knowledge/faqs/faq-what-is-the-effect-of-travel-speed-in-sa-submerged-arc-welding" target="_blank" rel="noopener">TWI · Effect of travel speed in submerged-arc welding ↗</a></p>
+          <p><a href="https://www.ssab.com/-/media/files/en/strenx/420-en-welding_of_strenx-v1-2026-consid_ab-us_letter-web.pdf" target="_blank" rel="noopener">SSAB · Welding of Strenx®, 2026 ↗</a></p>
+          <p><a href="https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=BFDE6C1E72613DD186A4F021A7E2AB41" target="_blank" rel="noopener">国家标准全文公开系统 · GB/T 3375-1994 ↗</a></p>
+          <p><a href="https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=708B4123AC470E5A50E60EE89D898A92" target="_blank" rel="noopener">国家标准全文公开系统 · GB/T 324-2008 ↗</a></p>
+          <small>具体工程应采用适用的规范版本、产品资料和经评定的焊接工艺。</small>
+        </div>
+        <a class="back" href="blog.html">← 返回焊接流程</a>
+      </article>
+    </div>
+  </main>
+
+  <footer><div class="wrap footer-grid"><div>Welding, materials &amp; the structures they make possible.</div><div><a href="about.html">About</a><a href="mailto:xiaoty89757@gmail.com">Email ↗</a><span>© 2026</span></div></div></footer>
+</body>
+</html>
