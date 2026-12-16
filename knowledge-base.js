@@ -48,6 +48,11 @@
     method: "POST", headers, body, cache: "no-store", redirect: "error"
   });
 
+  const requestAnswer = async (path, current, payload) => {
+    const response = await request(path, { ...current, "Content-Type": "application/json" }, JSON.stringify(payload));
+    return { status: response.status, data: response.ok ? await response.json() : null };
+  };
+
   const setQueryPending = pending => {
     submit.disabled = pending;
     input.readOnly = pending;
@@ -154,20 +159,40 @@
     </article>`;
   };
 
-  const renderInLanguage = async (search, language) => {
+  const answerFor = (search, language, current) => {
+    const cached = search.answers.get(language);
+    if (cached) return cached;
+    const pending = (async () => {
+      const payload = { query: search.question, answerLanguage: language };
+      if (language === search.originalLanguage) return requestAnswer("search", current, payload);
+
+      const original = await answerFor(search, search.originalLanguage, current);
+      if (!original.data?.covered || session !== current || activeSearch !== search) return original;
+      if (original.data.answerText) {
+        const translated = await requestAnswer("translate", current, {
+          answerText: original.data.answerText,
+          answerLanguage: language,
+          sourceIds: original.data.matches.map(match => match.id)
+        }).catch(() => null);
+        if (translated?.data || translated?.status === 401 || translated?.status === 429) return translated;
+      }
+      if (session !== current || activeSearch !== search) return original;
+      return requestAnswer("search", current, payload);
+    })();
+    search.answers.set(language, pending);
+    return pending;
+  };
+
+  const renderInLanguage = async (search, language, switching = false) => {
     const current = session;
     search.language = language;
     const isCurrent = () => session === current && activeSearch === search && search.language === language;
     setQueryPending(true);
-    showStatus("Preparing your answer…", "正在回答…");
-    let pending = search.answers.get(language);
-    if (!pending) {
-      pending = request("search", { ...current, "Content-Type": "application/json" }, JSON.stringify({
-        query: search.question,
-        answerLanguage: language
-      })).then(async response => ({ status: response.status, data: response.ok ? await response.json() : null }));
-      search.answers.set(language, pending);
-    }
+    if (switching) {
+      showStatus(language === "zh" ? "Switching the answer to Chinese…" : "Switching the answer to English…",
+        language === "zh" ? "正在将答案切换为中文…" : "正在将答案切换为英文…");
+    } else showStatus("Preparing your answer…", "正在回答…");
+    const pending = answerFor(search, language, current);
     try {
       const { status, data } = await pending;
       if (session !== current) return;
@@ -183,7 +208,10 @@
       else throw new Error("Search unavailable");
     } catch {
       if (search.answers.get(language) === pending) search.answers.delete(language);
-      if (isCurrent()) showStatus("Unable to answer right now. Please try again later.", "暂时无法回答，请稍后重试。");
+      if (isCurrent()) {
+        if (switching) showStatus("Unable to switch the answer. Select the language again to retry.", "暂时无法切换答案，请再点一次目标语言重试。");
+        else showStatus("Unable to answer right now. Please try again later.", "暂时无法回答，请稍后重试。");
+      }
     } finally {
       if (isCurrent()) setQueryPending(false);
     }
@@ -198,12 +226,19 @@
       input.focus();
       return;
     }
-    activeSearch = { question, answers: new Map() };
-    void renderInLanguage(activeSearch, /[\u3400-\u9fff]/.test(question) ? "zh" : "en");
+    const originalLanguage = /[\u3400-\u9fff]/.test(question) ? "zh" : "en";
+    activeSearch = { question, originalLanguage, answers: new Map() };
+    void renderInLanguage(activeSearch, originalLanguage);
   };
 
-  document.addEventListener("xty-language-change", ({ detail: language }) => {
-    if (activeSearch) void renderInLanguage(activeSearch, language);
+  const switchAnswer = language => {
+    if (!activeSearch || !["en", "zh"].includes(language)) return;
+    if (activeSearch.language === language && activeSearch.answers.has(language)) return;
+    void renderInLanguage(activeSearch, language, true);
+  };
+  document.addEventListener("xty-language-change", ({ detail: language }) => switchAnswer(language));
+  document.addEventListener("click", event => {
+    switchAnswer(event.target?.closest?.(".lang-switch [data-lang]")?.dataset.lang);
   });
 
   form.addEventListener("submit", event => {

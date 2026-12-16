@@ -63,7 +63,7 @@ const normalizeAnswer = answer => answer
 const readRemarks = text => [...text.matchAll(remarkLine)]
   .map(([, item, remark]) => [item, remark]);
 
-const appendRemarks = (answerLanguage, answer, matches) => {
+const formatAnswer = (answerLanguage, answer, matches) => {
   const mentionedItems = new Set(answer.match(/\b\d+\.\d+\b/g) ?? []);
   const notes = matches.flatMap((match, index) => {
     const citation = `[${index + 1}]`;
@@ -75,16 +75,15 @@ const appendRemarks = (answerLanguage, answer, matches) => {
         ? `${item} Remarks 原文：${original}\n中文：${translations.get(item)} ${citation}`
         : `${item} Remarks: ${original} ${citation}`);
   });
-  if (!notes.length) return answer;
+  if (!notes.length) return { answer, answerText: answer };
   const summary = answer
     .replace(/(?:^[ \t]*(?:\d+\.\d+[ \t]+)?|(?<=[。.!?])[ \t]+)Remarks(?:[ \t]+\(?\d+\.\d+\)?)?[ \t]*[:：][^\n]*/gim, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
-  return [summary, ...notes].join("\n\n");
+  return { answer: [summary, ...notes].join("\n\n"), answerText: summary };
 };
 
-const generateAnswer = async (ai, query, matches, answerLanguage) => {
-  const messages = buildMessages(query, matches, answerLanguage);
+const completeAnswer = async (ai, messages, answerLanguage, isValid = () => true) => {
   for (const maxTokens of [640, 960]) {
     const completion = await ai.run(generationModel, {
       messages,
@@ -98,10 +97,27 @@ const generateAnswer = async (ai, query, matches, answerLanguage) => {
     const answer = completion.response || choice?.message?.content;
     if (typeof answer !== "string" || !answer.trim()) break;
     const normalized = normalizeAnswer(answer);
-    if (questionLanguage(normalized) !== answerLanguage) continue;
-    return appendRemarks(answerLanguage, normalized, matches);
+    if (questionLanguage(normalized) !== answerLanguage || !isValid(normalized)) continue;
+    return normalized;
   }
   return null;
+};
+
+const buildTranslationMessages = (answer, answerLanguage) => {
+  const language = answerLanguage === "zh" ? "Simplified Chinese" : "English";
+  return [
+    {
+      role: "system",
+      content: `Translate the supplied welding answer into ${language}. Translate every heading and sentence. Preserve all technical facts, item numbers, numerical values, comparison operators, units, exclusions, and citations such as [1]. Do not add or remove facts or citations. Output only the translation as plain text, using ordinary Unicode symbols and no Markdown or LaTeX.`
+    },
+    { role: "user", content: answer }
+  ];
+};
+
+const sameNumbers = (original, translated) => {
+  const numbers = text => [...new Set(text.match(/\d+(?:\.\d+)?/g) ?? [])].sort().join(",");
+  const citations = text => [...new Set(text.match(/\[\d+\]/g) ?? [])].sort().join(",");
+  return numbers(original) === numbers(translated) && citations(original) === citations(translated);
 };
 
 const headers = origin => ({
@@ -145,6 +161,24 @@ const getChunksByIds = async (db, ids) => {
   return ids.map(id => byId.get(id)).filter(Boolean);
 };
 
+const translateAnswer = async (request, env, origin) => {
+  const { answerText, answerLanguage, sourceIds } = await request.json().catch(() => null) ?? {};
+  if (typeof answerText !== "string" || !answerText.trim() || answerText.length > 10000 ||
+      !["en", "zh"].includes(answerLanguage) || !Array.isArray(sourceIds) || sourceIds.length < 1 ||
+      sourceIds.length > 3 || sourceIds.some(id => typeof id !== "string" || !/^[a-z0-9-]{1,64}$/.test(id))) {
+    return json({ error: "Invalid translation request" }, 400, origin);
+  }
+
+  const matches = await getChunksByIds(env.DB, sourceIds);
+  if (matches.length !== sourceIds.length) return json({ error: "Sources unavailable" }, 409, origin);
+  const translated = await completeAnswer(
+    env.AI, buildTranslationMessages(answerText, answerLanguage), answerLanguage,
+    answer => sameNumbers(answerText, answer)
+  );
+  if (!translated) return json({ error: "Complete translation unavailable" }, 503, origin);
+  return json({ ...formatAnswer(answerLanguage, translated, matches), covered: true, generated: true, matches }, 200, origin);
+};
+
 const reindex = async env => {
   const { results } = await env.DB.prepare("SELECT * FROM chunks WHERE is_public = 1 ORDER BY id").all();
   const chunks = results.map(rowToChunk);
@@ -174,13 +208,15 @@ export default {
     const isHealth = request.method === "GET" && url.pathname === "/health";
     const isAccess = request.method === "POST" && url.pathname === "/access";
     const isSearch = request.method === "POST" && url.pathname === "/search";
-    if (!isHealth && !isAccess && !isSearch) {
+    const isTranslate = request.method === "POST" && url.pathname === "/translate";
+    if (!isHealth && !isAccess && !isSearch && !isTranslate) {
       return json({ error: "Use POST /search" }, 404, origin);
     }
 
     const refusal = await authorize(request, env, origin);
     if (refusal) return refusal;
     if (isAccess) return json({ ok: true }, 200, origin);
+    if (isTranslate) return translateAnswer(request, env, origin);
     if (isHealth) {
       const row = await env.DB.prepare("SELECT COUNT(*) AS count FROM chunks WHERE is_public = 1").first();
       return json({ ok: true, dataBackend: "Cloudflare Vectorize + D1", embeddingModel, generationModel, chunks: row?.count || 0 }, 200, origin);
@@ -210,9 +246,12 @@ export default {
       return json({ dataBackend: "Cloudflare Vectorize + D1", embeddingModel, generationModel, covered: false, generated: false, answer: null, matches }, 200, origin);
     }
 
-    const answer = await generateAnswer(env.AI, question, matches, answerLanguage);
+    const answer = await completeAnswer(env.AI, buildMessages(question, matches, answerLanguage), answerLanguage);
     if (!answer) return json({ error: "Complete answer unavailable" }, 503, origin);
 
-    return json({ dataBackend: "Cloudflare Vectorize + D1", embeddingModel, generationModel, covered: true, generated: true, answer, matches }, 200, origin);
+    return json({
+      dataBackend: "Cloudflare Vectorize + D1", embeddingModel, generationModel, covered: true,
+      generated: true, ...formatAnswer(answerLanguage, answer, matches), matches
+    }, 200, origin);
   }
 };

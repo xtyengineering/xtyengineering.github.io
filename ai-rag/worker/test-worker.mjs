@@ -25,6 +25,7 @@ const login = value => ({ method: "POST", headers: { Authorization: `Bearer ${va
 
 assert.equal((await hit("/health")).status, 401);
 assert.equal((await hit("/search", { method: "POST" })).status, 401);
+assert.equal((await hit("/translate", { method: "POST" })).status, 401);
 assert.equal((await hit("/search", login("wrong"))).status, 401);
 assert.equal((await hit("/access", login("wrong"))).status, 401);
 assert.equal((await hit("/access", login(secret), {})).status, 503);
@@ -65,11 +66,13 @@ Remarks (2.2): Unverified wording.` } }] };
 }));
 assert.equal(full.status, 200);
 assert.deepEqual(budgets, [640, 960]);
-const checked = (await full.json()).answer;
+const completed = await full.json();
+const checked = completed.answer;
 assert.match(checked, /≥ 50 × \[1\]/);
 assert.match(checked, /2\.2 Remarks 原文：Usually only visible under a microscope\./);
 assert.match(checked, /中文：通常只有在显微镜下才可见。/);
 assert.doesNotMatch(checked, /2\.1 Remarks|Incomplete text|Unverified wording|\\/);
+assert.doesNotMatch(completed.answerText, /Remarks/);
 
 let languageAttempts = 0;
 const switched = await hit("/search", {
@@ -94,6 +97,28 @@ const unsupportedLanguage = await hit("/search", {
   body: JSON.stringify({ query: "Microcracks?", answerLanguage: "fr" })
 });
 assert.equal(unsupportedLanguage.status, 400);
+
+const translationOptions = {
+  ...query,
+  body: JSON.stringify({
+    answerText: "Item 2.2 is assessed at 50× magnification [1].",
+    answerLanguage: "zh",
+    sourceIds: [detailRow.id]
+  })
+};
+let translations = 0;
+const translated = await hit("/translate", translationOptions, searchEnv(({ messages: prompt }) => {
+  assert.match(prompt[0].content, /Simplified Chinese/);
+  assert.match(prompt[1].content, /50× magnification \[1\]/);
+  translations += 1;
+  return { response: translations === 1 ? "2.2 需要放大 60 倍 [1]。" : "2.2 需要放大 50 倍 [1]。" };
+}));
+assert.equal(translated.status, 200);
+const translatedResult = await translated.json();
+assert.equal(translations, 2);
+assert.equal(translatedResult.answerText, "2.2 需要放大 50 倍 [1]。");
+assert.match(translatedResult.answer, /中文：通常只有在显微镜下才可见。/);
+assert.equal(translatedResult.matches[0].id, detailRow.id);
 
 const stillTruncated = await hit("/search", query, searchEnv(({ max_completion_tokens: limit }) => ({
   response: "Incomplete text", usage: { completion_tokens: limit }
