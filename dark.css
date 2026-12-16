@@ -109,8 +109,8 @@ nav a[aria-current=page]:after { background: var(--accent); }
 .home-hero { min-height: 620px; }
 .home-hero .hero-inner { min-height: 620px; }
 .home-hero h1 { container-type: inline-size; }
-.home-hero h1 em { white-space: nowrap; }
-html[lang="en"] .home-hero h1 em { font-size: min(1em, 10cqi); }
+.home-hero .hero-title-line { display: block; white-space: nowrap; }
+html[lang="en"] .home-hero .hero-title-line { font-size: min(1em, 9cqi); }
 .home-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 27px; }
 .home-action { padding: 10px 15px; border: 1px solid #cedbd9; color: #233b40; font-size: 13px; font-weight: 650; }
 .home-action-primary { color: #ffffff; background: var(--accent); border-color: var(--accent); }
