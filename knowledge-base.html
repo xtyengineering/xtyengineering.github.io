@@ -3,69 +3,143 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Welding AI Knowledge Base · XIAO Tingyu</title>
-  <meta name="description" content="Private access to the welding AI knowledge base.">
+  <title>Welding Q&amp;A · XIAO Tingyu</title>
+  <meta name="description" data-i18n-description content="Ask a welding question and check the sources. Access password required.">
   <meta name="robots" content="noindex, nofollow">
   <link rel="stylesheet" href="style.css">
   <link rel="icon" href="favicon.svg?v=20260929-4" type="image/svg+xml">
-  <link rel="stylesheet" href="dark.css?v=20260929-14">
+  <link rel="stylesheet" href="dark.css?v=20261216-11">
   <style>
-    [data-l="zh"]{display:none}html[lang="zh-CN"] [data-l="en"]{display:none}html[lang="zh-CN"] [data-l="zh"]{display:inline}
-    .kb-page{max-width:980px;padding-top:52px;padding-bottom:80px}.kb-hero{max-width:760px;margin-bottom:34px}.kb-hero h1{font:500 clamp(36px,6vw,58px)/1.18 var(--serif);letter-spacing:-.04em;margin:14px 0 18px}.kb-hero p{color:var(--muted);font-size:17px}.kb-cost{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.kb-cost span{padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:var(--panel);font-size:12px;color:var(--steel)}
-    .kb-panel{padding:30px;border:1px solid var(--line);border-radius:14px;background:var(--paper);box-shadow:0 12px 38px rgba(35,59,64,.07)}.kb-panel label{display:block;margin-bottom:10px;font-weight:700}.kb-panel textarea{width:100%;min-height:112px;resize:vertical;padding:15px 16px;border:1px solid #b8c9c4;border-radius:9px;background:#fff;color:var(--ink);font:16px/1.55 inherit}.kb-panel textarea:focus{outline:3px solid #c7dcd7;outline-offset:2px;border-color:var(--steel)}.kb-actions{display:flex;gap:12px;align-items:center;margin-top:14px}.kb-submit{border:0;border-radius:8px;padding:11px 18px;background:var(--steel);color:#fff;font:700 14px inherit;cursor:pointer}.kb-submit:hover{background:#28585e}.kb-privacy{color:var(--muted);font-size:12px}
-    .kb-examples{display:flex;flex-wrap:wrap;gap:9px;margin:20px 0 0}.kb-example{padding:7px 11px;border:1px solid var(--line);border-radius:7px;background:var(--panel-2);color:var(--steel);font:600 12px inherit;cursor:pointer}.kb-example:hover{border-color:#8eaaa4}
-    #kb-result{margin-top:24px}.kb-answer,.kb-empty{padding:28px 30px;border-left:4px solid var(--accent);background:var(--paper);border-radius:0 12px 12px 0;box-shadow:0 8px 28px rgba(35,59,64,.05)}.kb-answer-label{color:var(--accent);font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.kb-answer h2,.kb-empty h2{margin:8px 0 14px;font-size:27px}.kb-answer-main{font-size:17px;color:var(--ink);white-space:pre-line}.kb-answer li{margin:7px 0;color:var(--muted)}.kb-scope{margin:20px 0;padding:14px 16px;background:var(--panel-2);border-radius:8px;color:var(--muted);font-size:14px}.kb-sources{display:grid;gap:7px;padding-top:16px;border-top:1px solid var(--line);font-size:13px}.kb-sources a{color:var(--steel);text-decoration:underline;text-underline-offset:3px}.kb-sources a span{display:inline-block;margin-left:4px}
-    .kb-related{display:grid;gap:7px;margin-top:18px;font-size:13px}.kb-related a{display:flex;justify-content:space-between;gap:16px;color:var(--steel)}.kb-submit:disabled{cursor:wait;opacity:.65}
-    .kb-about{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:48px}.kb-about section{padding:25px;border-top:2px solid var(--line)}.kb-about h2{font-size:20px}.kb-about p,.kb-about li{color:var(--muted);font-size:14px}.kb-about ol,.kb-about ul{padding-left:20px}.kb-topics{grid-column:1/-1}.kb-topic-list{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}.kb-topic-list span{padding:11px;border-radius:7px;background:var(--panel-2);font-size:12px;color:var(--steel)}
-    @media(max-width:650px){.kb-page{padding-top:34px}.kb-panel{padding:22px 18px}.kb-actions{align-items:flex-start;flex-direction:column}.kb-answer,.kb-empty{padding:23px 20px}.kb-about{grid-template-columns:1fr}.kb-topics{grid-column:auto}.kb-topic-list{grid-template-columns:1fr 1fr}}
+    .kb-page [data-l="zh"] { display: none; }
+    html[lang="zh-CN"] .kb-page [data-l="en"] { display: none; }
+    html[lang="zh-CN"] .kb-page [data-l="zh"] { display: inline; }
+    .kb-page { max-width: 820px; padding-block: clamp(34px, 6vw, 68px); }
+    .kb-page h1 { margin: 0 0 24px; font: 500 clamp(36px, 6vw, 54px)/1.15 var(--serif); letter-spacing: -.035em; }
+    .kb-panel, .kb-answer, .kb-state {
+      padding: clamp(18px, 4vw, 32px);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--paper);
+    }
+    .kb-panel { box-shadow: 0 12px 32px rgba(35, 59, 64, .05); }
+    .kb-access { max-width: 480px; }
+    .kb-panel label { display: block; font-size: 16px; font-weight: 700; }
+    .kb-access-fields { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; margin-top: 10px; }
+    .kb-panel input, .kb-panel textarea {
+      width: 100%;
+      min-width: 0;
+      padding: 10px 12px;
+      border: 1px solid #aabfba;
+      border-radius: 8px;
+      background: var(--panel);
+      color: var(--ink);
+      font: inherit;
+      font-size: 16px;
+    }
+    .kb-panel textarea { display: block; min-height: 100px; resize: vertical; }
+    .kb-panel :focus-visible, .kb-answer a:focus-visible { outline: 2px solid var(--steel); outline-offset: 3px; }
+    .kb-prompt { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    .kb-hint { margin: 4px 0 13px; color: var(--muted); font-size: 14px; }
+    .kb-actions { display: flex; justify-content: end; margin-top: 10px; }
+    .kb-submit {
+      min-height: 44px;
+      padding: 9px 18px;
+      border: 1px solid var(--steel);
+      border-radius: 8px;
+      background: var(--steel);
+      color: #fff;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .kb-submit:hover { background: #28585e; }
+    .kb-submit:disabled, .kb-example:disabled { cursor: wait; opacity: .65; }
+    .kb-lock { padding: 4px 0; border: 0; background: transparent; color: var(--steel); font: inherit; font-size: 13px; cursor: pointer; }
+    .kb-lock:hover { text-decoration: underline; }
+    .kb-examples { margin-top: 18px; padding-top: 15px; border-top: 1px solid var(--line); }
+    .kb-examples > p { margin: 0 0 8px; color: var(--muted); font-size: 13px; font-weight: 700; }
+    .kb-example-list { display: flex; flex-wrap: wrap; gap: 8px; }
+    .kb-example {
+      min-height: 40px;
+      padding: 7px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel-2);
+      color: var(--steel);
+      font: inherit;
+      font-size: 13px;
+      text-align: left;
+      cursor: pointer;
+    }
+    .kb-example:hover { border-color: var(--steel); }
+    #kb-access-status { margin: 9px 0 0; color: var(--muted); font-size: 14px; }
+    #kb-access-status:empty { display: none; }
+    #kb-result:not(:empty) { margin-top: 18px; }
+    .kb-answer { border-left: 3px solid var(--steel); }
+    .kb-answer h2, .kb-state h2 { margin: 0 0 10px; font-size: 21px; line-height: 1.3; }
+    .kb-answer-main { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+    .kb-scope { margin: 18px 0 0; padding: 12px 14px; border-radius: 8px; background: var(--panel-2); color: var(--muted); font-size: 14px; }
+    .kb-sources { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 14px; }
+    .kb-sources h3 { margin: 0 0 8px; font-size: 15px; }
+    .kb-sources ol { margin: 0; padding-left: 22px; }
+    .kb-sources li { margin-top: 5px; scroll-margin-top: 100px; overflow-wrap: anywhere; }
+    .kb-sources li:target { background: var(--panel-2); }
+    .kb-source-detail { display: block; color: var(--muted); font-size: 12px; }
+    .kb-answer a { color: var(--steel); text-decoration: underline; text-underline-offset: .18em; }
+    .kb-state p { margin: 0; color: var(--muted); }
+    @media (max-width: 480px) {
+      .kb-access-fields { grid-template-columns: minmax(0, 1fr); }
+      .kb-actions .kb-submit { width: 100%; }
+      .kb-example-list { display: grid; grid-template-columns: minmax(0, 1fr); }
+    }
   </style>
   <script>document.documentElement.classList.add("i18n-loading")</script>
   <script src="blog-nav.js?v=20261216-9" defer></script>
-  <script src="i18n.js?v=20261124-2" defer></script>
-  <script src="knowledge-base.js?v=20261216-1" defer></script>
+  <script src="i18n.js?v=20261216-12" defer></script>
+  <script src="knowledge-base.js?v=20261216-12" defer></script>
 </head>
 <body>
   <a href="#main" class="skip">Skip to content</a>
   <header><div class="wrap nav"><a class="wordmark" href="./" aria-label="XIAO Tingyu home"><span class="initials">T.X</span></a><nav aria-label="Primary navigation"><a href="./">Blog</a><a href="projects.html">Projects</a><a href="toolkit.html" aria-current="page">Toolkit</a><a href="about.html">About</a></nav></div></header>
 
-  <main id="main" class="wrap kb-page">
-    <section class="kb-hero">
-      <div class="eyebrow">RAG · RETRIEVE · GROUND · GENERATE</div>
-      <h1><span data-l="en">Welding AI Knowledge Base</span><span data-l="zh">焊接AI知识库</span></h1>
-    </section>
-
-    <section id="kb-locked" class="kb-panel" aria-labelledby="kb-password-label">
+  <main id="main" class="wrap kb-page" data-i18n-ignore>
+    <h1><span data-l="en">Welding Q&amp;A</span><span data-l="zh">焊接技术问答</span></h1>
+    <section id="kb-locked" class="kb-panel kb-access" aria-labelledby="kb-password-label">
       <form id="kb-access-form" method="post">
-        <label id="kb-password-label" for="kb-password"><span data-l="en">Enter the access password</span><span data-l="zh">请输入访问密码</span></label>
-        <input id="kb-password" type="password" autocomplete="current-password" maxlength="120" required>
-        <div class="kb-actions"><button class="kb-submit" type="submit"><span data-l="en">Unlock knowledge base</span><span data-l="zh">解锁知识库</span></button></div>
+        <label id="kb-password-label" for="kb-password"><span data-l="en">Access password</span><span data-l="zh">访问密码</span></label>
+        <div class="kb-access-fields">
+          <input id="kb-password" type="password" autocomplete="current-password" maxlength="120" required>
+          <button class="kb-submit" type="submit"><span data-l="en">Continue</span><span data-l="zh">进入问答</span></button>
+        </div>
         <p id="kb-access-status" role="status"></p>
       </form>
     </section>
 
     <div id="kb-unlocked" hidden>
-    <section class="kb-panel" aria-labelledby="kb-label">
-      <form id="kb-form">
-        <label id="kb-label" for="kb-query"><span data-l="en">What would you like to check?</span><span data-l="zh">你想查询什么？</span></label>
-        <textarea id="kb-query" required minlength="2" maxlength="300"></textarea>
-        <div class="kb-actions"><button class="kb-submit" type="submit"><span data-l="en">Generate grounded answer</span><span data-l="zh">生成有依据的回答</span></button><button class="kb-example" id="kb-lock" type="button"><span data-l="en">Lock knowledge base</span><span data-l="zh">锁定知识库</span></button></div>
-      </form>
-      <div class="kb-examples" aria-label="Example questions">
-        <button class="kb-example" type="button" data-query-zh="热输入和电弧能量有什么区别？" data-query-en="What is the difference between heat input and arc energy?"><span data-l="en">Heat input vs arc energy</span><span data-l="zh">热输入与电弧能量</span></button>
-        <button class="kb-example" type="button" data-query-zh="WPS和WPQR是什么关系？" data-query-en="What is the relationship between a WPS and WPQR?"><span data-l="en">WPS and WPQR</span><span data-l="zh">WPS和WPQR</span></button>
-        <button class="kb-example" type="button" data-query-zh="香港高强钢焊缝需要做多少无损检测？" data-query-en="What NDT extent applies to high-strength steel in Hong Kong?"><span data-l="en">Hong Kong NDT</span><span data-l="zh">香港焊缝检测</span></button>
-      </div>
-    </section>
+      <section class="kb-panel" aria-labelledby="kb-label">
+        <form id="kb-form">
+          <div class="kb-prompt">
+            <label id="kb-label" for="kb-query"><span data-l="en">What would you like to ask about welding?</span><span data-l="zh">你想查什么焊接问题？</span></label>
+            <button class="kb-lock" id="kb-lock" type="button"><span data-l="en">Lock</span><span data-l="zh">锁定</span></button>
+          </div>
+          <p class="kb-hint" id="kb-hint"><span data-l="en">For a project-specific question, you can add the steel grade, plate thickness or applicable standard.</span><span data-l="zh">如果涉及具体工程，可以补充钢级、板厚或适用规范。</span></p>
+          <textarea id="kb-query" aria-describedby="kb-hint" required minlength="2" maxlength="300"></textarea>
+          <div class="kb-actions">
+            <button class="kb-submit" type="submit"><span data-l="en">Ask</span><span data-l="zh">提问</span></button>
+          </div>
+        </form>
 
-    <section id="kb-result" aria-live="polite">
-      <div class="kb-empty"><h2><span data-l="en">Try one of the example questions</span><span data-l="zh">点击一个示例问题开始</span></h2><p><span data-l="en">This minimal RAG demo deliberately covers only three reviewed themes.</span><span data-l="zh">这个最小 RAG 演示有意只覆盖3个经过核对的主题。</span></p></div>
-    </section>
-
-    <div class="kb-about">
-      <section><h2><span data-l="en">How it works</span><span data-l="zh">运行方式</span></h2><ol><li><span data-l="en">BGE-M3 converts reviewed chunks in advance and each question at query time into vectors.</span><span data-l="zh">BGE-M3 预先把已核对知识块转换为向量，查询时只转换问题。</span></li><li><span data-l="en">Cloudflare Vectorize retrieves the three closest evidence chunks; D1 supplies their text and sources.</span><span data-l="zh">Cloudflare Vectorize 取回最相关的3条证据，D1 提供正文与来源。</span></li><li><span data-l="en">Gemma 4 answers only from that evidence and cites it.</span><span data-l="zh">Gemma 4 只根据这些证据生成回答并标注引用。</span></li></ol></section>
-      <section><h2><span data-l="en">What it does not do</span><span data-l="zh">它不会做什么</span></h2><p><span data-l="en">This is a retrieval prototype, not an approval system. It does not approve a WPS, select project parameters or replace the governing standard and Responsible Engineer.</span><span data-l="zh">这是检索体验版，不是审批系统。它不能批准WPS、替项目选择参数，也不能替代适用标准和负责工程师。</span></p></section>
-      <section class="kb-topics"><h2><span data-l="en">Current vector knowledge scope</span><span data-l="zh">当前向量知识范围</span></h2><div class="kb-topic-list"><span>Heat input / 热输入</span><span>WPS &amp; WPQR</span><span>Hong Kong NDT / 香港检测</span></div></section>
-    </div>
+        <div class="kb-examples" role="group" aria-labelledby="kb-examples-title">
+          <p id="kb-examples-title"><span data-l="en">Try a question</span><span data-l="zh">试问一下</span></p>
+          <div class="kb-example-list">
+            <button class="kb-example" type="button"><span data-l="en">Who retains responsibility for welding coordination?</span><span data-l="zh">焊接协调最终由谁负责？</span></button>
+            <button class="kb-example" type="button"><span data-l="en">Must operator qualification testing follow a WPS?</span><span data-l="zh">操作人员资格试验必须依据 WPS 吗？</span></button>
+            <button class="kb-example" type="button"><span data-l="en">How often must operator qualification validity be confirmed?</span><span data-l="zh">操作人员资格证多久确认一次有效性？</span></button>
+          </div>
+        </div>
+      </section>
+      <div id="kb-result" aria-live="polite"></div>
     </div>
   </main>
 

@@ -1,59 +1,89 @@
 (() => {
   const escapeHtml = value => value.replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
-  const formatAnswer = value => escapeHtml(value)
+  const bilingual = (en, zh) =>
+    `<span data-l="en">${escapeHtml(en)}</span><span data-l="zh">${escapeHtml(zh)}</span>`;
+  const formatAnswer = (value, referenceCount) => escapeHtml(value)
     .replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, "($1) / ($2)")
     .replace(/\\text\{([^{}]+)\}/g, "$1")
     .replace(/\\times/g, "×")
     .replace(/\\eta/g, "η")
     .replace(/\$/g, "")
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-    .replace(/^\s*\*\s+/gm, "• ");
+    .replace(/^[ \t]*[*-][ \t]+/gm, "• ")
+    .replace(/\[(\d+)\]/g, (citation, number) =>
+      Number(number) > 0 && Number(number) <= referenceCount
+        ? `<a class="kb-citation" href="#kb-source-${Number(number)}">${citation}</a>`
+        : citation
+    );
+
+  const sourceUrl = value => {
+    if (!value) return "";
+    try {
+      const url = new URL(value, location.href);
+      if (url.protocol === "https:" || (url.protocol === "http:" && url.origin === location.origin)) return url.href;
+    } catch {
+      return "";
+    }
+    return "";
+  };
 
   const endpoint = "https://xty-welding-rag.xiaoty89757.workers.dev";
   const accessForm = document.querySelector("#kb-access-form");
   const accessStatus = document.querySelector("#kb-access-status");
   const passwordInput = document.querySelector("#kb-password");
+  const accessButton = accessForm.querySelector("button");
   const locked = document.querySelector("#kb-locked");
   const unlocked = document.querySelector("#kb-unlocked");
   const form = document.querySelector("#kb-form");
   const input = document.querySelector("#kb-query");
   const result = document.querySelector("#kb-result");
   const submit = form.querySelector("button[type=submit]");
-  const initialResult = result.innerHTML;
+  const examples = document.querySelectorAll(".kb-example");
   const isZh = () => document.documentElement.lang.startsWith("zh");
-  const t = (en, zh) => isZh() ? zh : en;
+  let accessAttempt;
   let session;
 
   const request = (path, headers, body) => fetch(`${endpoint}/${path}`, {
     method: "POST", headers, body, cache: "no-store", redirect: "error"
   });
 
+  const setQueryPending = pending => {
+    submit.disabled = pending;
+    input.readOnly = pending;
+    for (const button of examples) button.disabled = pending;
+  };
+
   const lock = () => {
+    accessAttempt = undefined;
     session = undefined;
     unlocked.hidden = true;
     locked.hidden = false;
     form.reset();
     accessForm.reset();
-    submit.disabled = false;
+    accessButton.disabled = false;
+    setQueryPending(false);
     accessStatus.textContent = "";
-    result.innerHTML = initialResult;
+    result.replaceChildren();
     passwordInput.focus();
   };
 
   accessForm.addEventListener("submit", async event => {
     event.preventDefault();
-    const button = accessForm.querySelector("button");
-    button.disabled = true;
-    accessStatus.textContent = t("Checking access…", "正在验证…");
+    if (accessButton.disabled) return;
+    accessButton.disabled = true;
+    accessStatus.innerHTML = bilingual("Checking access…", "正在验证…");
     const headers = { Authorization: `Bearer ${passwordInput.value}` };
+    accessAttempt = headers;
     passwordInput.value = "";
     try {
       const response = await request("access", headers);
+      if (accessAttempt !== headers) return;
       if (response.status === 401) {
-        accessStatus.textContent = t("Incorrect password.", "密码错误。");
+        accessStatus.innerHTML = bilingual("Incorrect password.", "密码错误。");
       } else if (response.status === 429) {
-        accessStatus.textContent = t("Too many attempts. Try again in a minute.", "尝试次数过多，请一分钟后再试。");
+        accessStatus.innerHTML = bilingual("Too many attempts. Try again in a minute.", "尝试次数过多，请一分钟后再试。");
       } else if (response.ok && (await response.json()).ok === true) {
+        if (accessAttempt !== headers) return;
         session = headers;
         accessStatus.textContent = "";
         locked.hidden = true;
@@ -63,52 +93,84 @@
         throw new Error("Access unavailable");
       }
     } catch {
-      accessStatus.textContent = t("Access is temporarily unavailable.", "暂时无法验证访问权限。");
+      if (accessAttempt === headers) {
+        accessStatus.innerHTML = bilingual("Access is temporarily unavailable.", "暂时无法验证访问权限。");
+      }
     } finally {
-      button.disabled = false;
+      if (accessAttempt === headers) {
+        accessAttempt = undefined;
+        accessButton.disabled = false;
+      }
     }
   });
 
-  const status = message => {
-    result.innerHTML = '<div class="kb-empty"><h2></h2></div>';
-    result.querySelector("h2").textContent = message;
+  const showStatus = (en, zh, detailEn, detailZh) => {
+    result.innerHTML = `<div class="kb-state">
+      <h2>${bilingual(en, zh)}</h2>
+      ${detailEn ? `<p>${bilingual(detailEn, detailZh)}</p>` : ""}
+    </div>`;
   };
 
   const renderAnswer = data => {
-    const [match, ...related] = data.matches || [];
-    if (!data.covered || !match) {
-      status(t("The knowledge base did not find enough evidence.", "知识库未找到足够相关的证据。"));
+    const matches = data.matches || [];
+    const first = matches[0];
+    if (!data.covered || !first || !data.answer?.trim()) {
+      showStatus(
+        "There is not enough material to answer this question yet.",
+        "现有资料不足以回答这个问题。",
+        "Try a more specific question, or add the steel grade, plate thickness or applicable standard and edition.",
+        "可以把问题问得更具体，或补充钢级、板厚以及适用规范和版本。"
+      );
       return;
     }
-    const language = isZh() ? "zh" : "en";
-    const links = data.matches.map((item, index) => {
-      const url = new URL(item.source.url, location.href);
-      if (url.protocol !== "https:" && !(url.protocol === "http:" && url.origin === location.origin)) return "";
-      return `<a href="${escapeHtml(url.href)}">[${index + 1}] ${escapeHtml(item.title[language])} <span>${Number(item.score)}</span></a>`;
+    const citationNumbers = [...data.answer.matchAll(/\[(\d+)\]/g)]
+      .map(citation => Number(citation[1]))
+      .filter(number => number > 0 && number <= matches.length);
+    const citedSources = new Set(citationNumbers);
+    const references = matches.map((item, index) => {
+      const number = index + 1;
+      if (citedSources.size && !citedSources.has(number)) return "";
+      const source = item.source || {};
+      const name = source.page || "";
+      const label = bilingual(item.title?.en || name || `Source ${number}`, item.title?.zh || name || `资料 ${number}`);
+      const url = sourceUrl(source.url);
+      const detail = [item.title?.en && item.title?.zh ? name : "", source.section].filter(Boolean).join(" · ");
+      return `<li id="kb-source-${number}" value="${number}">
+        ${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${label}</a>` : label}
+        ${detail ? `<span class="kb-source-detail">${escapeHtml(detail)}</span>` : ""}
+      </li>`;
     }).join("");
+    const scope = matches[citationNumbers[0] - 1]?.scope || first.scope || {};
     result.innerHTML = `<article class="kb-answer">
-      <div class="kb-answer-label">${t("RAG answer · grounded only in retrieved evidence", "RAG 生成回答 · 仅依据检索证据")}</div>
-      <h2>${t("Knowledge-base answer", "基于知识库的回答")}</h2>
-      <p class="kb-answer-main">${formatAnswer(data.answer)}</p>
-      <p class="kb-scope"><strong>${t("Scope: ", "适用边界：")}</strong>${escapeHtml(match.scope[language])}</p>
-      <div class="kb-sources"><strong>${t("Retrieved evidence", "检索证据")}</strong>${links}</div>
-      ${related.length ? `<div class="kb-related"><strong>${t("Top knowledge chunk", "最相关知识块")}</strong><span>${escapeHtml(match.text[language])}</span></div>` : ""}
+      <h2>${bilingual("Answer", "回答")}</h2>
+      <p class="kb-answer-main">${formatAnswer(data.answer, matches.length)}</p>
+      ${scope.en || scope.zh ? `<p class="kb-scope"><strong>${bilingual("When this applies: ", "适用条件：")}</strong>${bilingual(scope.en || scope.zh, scope.zh || scope.en)}</p>` : ""}
+      <section class="kb-sources" aria-labelledby="kb-sources-title">
+        <h3 id="kb-sources-title">${bilingual("References", "参考来源")}</h3>
+        <ol>${references}</ol>
+      </section>
     </article>`;
   };
 
   const render = async query => {
     const current = session;
     if (!current || submit.disabled) return;
-    submit.disabled = true;
-    status(t("Retrieving evidence…", "正在检索证据…"));
+    const question = query.trim();
+    if (question.length < 2) {
+      showStatus("Enter a question to continue.", "请输入完整的问题。");
+      input.focus();
+      return;
+    }
+    setQueryPending(true);
+    showStatus("Preparing your answer…", "正在回答…");
     try {
-      const response = await request("search", { ...current, "Content-Type": "application/json" }, JSON.stringify({ query }));
+      const response = await request("search", { ...current, "Content-Type": "application/json" }, JSON.stringify({ query: question }));
       if (session !== current) return;
       if (response.status === 401) {
         lock();
-        accessStatus.textContent = t("Enter the current password to continue.", "请输入当前访问密码以继续。");
+        accessStatus.innerHTML = bilingual("Enter the current password to continue.", "请输入当前访问密码以继续。");
       } else if (response.status === 429) {
-        status(t("Too many requests. Try again in a minute.", "查询次数过多，请一分钟后再试。"));
+        showStatus("Too many requests. Try again in a minute.", "查询次数过多，请一分钟后再试。");
       } else if (response.ok) {
         const data = await response.json();
         if (session === current) renderAnswer(data);
@@ -116,9 +178,9 @@
         throw new Error("Search unavailable");
       }
     } catch {
-      if (session === current) status(t("The knowledge base is temporarily unavailable.", "知识库暂时不可用。"));
+      if (session === current) showStatus("Unable to answer right now. Please try again later.", "暂时无法回答，请稍后重试。");
     } finally {
-      if (session === current) submit.disabled = false;
+      if (session === current) setQueryPending(false);
     }
   };
 
@@ -128,8 +190,10 @@
   });
   document.querySelector("#kb-lock").addEventListener("click", lock);
   window.addEventListener("pagehide", lock);
-  document.querySelectorAll("[data-query-zh]").forEach(button => button.addEventListener("click", () => {
-    input.value = button.dataset[isZh() ? "queryZh" : "queryEn"];
-    void render(input.value);
-  }));
+  for (const button of examples) {
+    button.addEventListener("click", () => {
+      input.value = button.querySelector(isZh() ? '[data-l="zh"]' : '[data-l="en"]').textContent;
+      void render(input.value);
+    });
+  }
 })();
