@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { buildMessages, isCovered } from "./index.js";
+import { timingSafeEqual } from "node:crypto";
+import worker, { buildMessages, isCovered } from "./index.js";
 
 assert.equal(isCovered([{ score: 0.61 }]), true);
 assert.equal(isCovered([{ score: 0.52 }]), false);
@@ -15,4 +16,24 @@ assert.match(messages[0].content, /no Markdown, LaTeX/);
 assert.match(messages[1].content, /\[1\]/);
 assert.match(messages[1].content, /BS EN ISO 15609-1:2019, Clause 4/);
 
-console.log("PASS: coverage threshold and grounded prompt are correct.");
+// Node's Web Crypto omits the Cloudflare timingSafeEqual extension.
+crypto.subtle.timingSafeEqual ??= timingSafeEqual;
+const secret = "test-password";
+const env = { KB_ACCESS_PASSWORD: secret, KB_ATTEMPTS: { limit: async () => ({ success: true }) } };
+const hit = (route, options, bindings = env) => worker.fetch(new Request(`https://example.com${route}`, options), bindings);
+const login = value => ({ method: "POST", headers: { Authorization: `Bearer ${value}` } });
+
+assert.equal((await hit("/health")).status, 401);
+assert.equal((await hit("/search", { method: "POST" })).status, 401);
+assert.equal((await hit("/search", login("wrong"))).status, 401);
+assert.equal((await hit("/access", login("wrong"))).status, 401);
+assert.equal((await hit("/access", login(secret), {})).status, 503);
+assert.equal((await hit("/access", login(secret), { ...env, KB_ATTEMPTS: { limit: async () => ({ success: false }) } })).status, 429);
+assert.equal((await hit("/search", login(secret))).status, 400); // Authenticated, rejected by query validation.
+const granted = await hit("/access", login(secret));
+assert.equal(granted.status, 200);
+assert.equal(granted.headers.get("Cache-Control"), "no-store");
+assert.deepEqual(await granted.json(), { ok: true });
+assert.equal((await hit("/admin/reindex", login(secret))).status, 401);
+
+console.log("PASS: authenticated access, fail-closed search, rate limit, admin isolation, and grounded prompt.");

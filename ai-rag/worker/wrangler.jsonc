@@ -2,6 +2,14 @@
   "name": "xty-welding-rag",
   "main": "index.js",
   "compatibility_date": "2026-11-24",
+  "preview_urls": false,
+  "ratelimits": [
+    {
+      "name": "KB_ATTEMPTS",
+      "namespace_id": "16202612",
+      "simple": { "limit": 8, "period": 60 }
+    }
+  ],
   "ai": {
     "binding": "AI"
   },

@@ -2,6 +2,7 @@ const embeddingModel = "@cf/baai/bge-m3";
 const generationModel = "@cf/google/gemma-4-26b-a4b-it";
 const minimumScore = 0.55;
 const allowedOrigin = "https://xtyengineering.github.io";
+const encoder = new TextEncoder();
 
 const embeddingText = chunk => [
   chunk.title.zh,
@@ -44,6 +45,7 @@ const headers = origin => ({
   "Access-Control-Allow-Origin": origin === allowedOrigin ? origin : allowedOrigin,
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Cache-Control": "no-store",
   "Content-Type": "application/json; charset=utf-8",
   "Vary": "Origin"
 });
@@ -52,6 +54,23 @@ const json = (body, status = 200, origin = allowedOrigin) => new Response(JSON.s
   status,
   headers: headers(origin)
 });
+
+const authorize = async (request, env, origin) => {
+  if (!env.KB_ACCESS_PASSWORD || !env.KB_ATTEMPTS) {
+    return json({ error: "Knowledge base access is unavailable" }, 503, origin);
+  }
+  const supplied = request.headers.get("Authorization");
+  if (!supplied || supplied.length > 256) return json({ error: "Unauthorized" }, 401, origin);
+
+  const { success } = await env.KB_ATTEMPTS.limit({ key: request.headers.get("CF-Connecting-IP") || "unknown" });
+  if (!success) return json({ error: "Too many requests" }, 429, origin);
+
+  const [actual, expected] = await Promise.all([
+    crypto.subtle.digest("SHA-256", encoder.encode(supplied)),
+    crypto.subtle.digest("SHA-256", encoder.encode(`Bearer ${env.KB_ACCESS_PASSWORD}`))
+  ]);
+  if (!crypto.subtle.timingSafeEqual(actual, expected)) return json({ error: "Unauthorized" }, 401, origin);
+};
 
 const getChunksByIds = async (db, ids) => {
   if (!ids.length) return [];
@@ -81,11 +100,6 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: headers(origin) });
 
     const url = new URL(request.url);
-    if (request.method === "GET" && url.pathname === "/health") {
-      const row = await env.DB.prepare("SELECT COUNT(*) AS count FROM chunks WHERE is_public = 1").first();
-      return json({ ok: true, dataBackend: "Cloudflare Vectorize + D1", embeddingModel, generationModel, chunks: row?.count || 0 }, 200, origin);
-    }
-
     if (request.method === "POST" && url.pathname === "/admin/reindex") {
       if (!env.ADMIN_TOKEN || request.headers.get("Authorization") !== `Bearer ${env.ADMIN_TOKEN}`) {
         return json({ error: "Unauthorized" }, 401, origin);
@@ -94,8 +108,19 @@ export default {
       return json({ ok: true, indexed, embeddingModel }, 200, origin);
     }
 
-    if (request.method !== "POST" || url.pathname !== "/search") {
+    const isHealth = request.method === "GET" && url.pathname === "/health";
+    const isAccess = request.method === "POST" && url.pathname === "/access";
+    const isSearch = request.method === "POST" && url.pathname === "/search";
+    if (!isHealth && !isAccess && !isSearch) {
       return json({ error: "Use POST /search" }, 404, origin);
+    }
+
+    const refusal = await authorize(request, env, origin);
+    if (refusal) return refusal;
+    if (isAccess) return json({ ok: true }, 200, origin);
+    if (isHealth) {
+      const row = await env.DB.prepare("SELECT COUNT(*) AS count FROM chunks WHERE is_public = 1").first();
+      return json({ ok: true, dataBackend: "Cloudflare Vectorize + D1", embeddingModel, generationModel, chunks: row?.count || 0 }, 200, origin);
     }
 
     const { query } = await request.json().catch(() => ({}));
