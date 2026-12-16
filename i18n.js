@@ -14,6 +14,8 @@
     ["AI知识库", "AI knowledge base"],
     ["AI 知识库（需密码）", "AI Knowledge Base (Password Required)"],
     ["焊接AI知识库", "Welding AI Knowledge Base"],
+    ["输入焊接问题，查看 AI 回答及引用来源。", "Ask a welding question and see the AI answer with its sources."],
+    ["需密码访问", "Password required"],
     ["输入问题，从5个经过核对的焊接主题中检索答案，并返回适用边界和原文链接。首版完全在浏览器运行，不上传数据。", "Ask a question and retrieve an answer, scope and source links from five reviewed welding topics. The first version runs entirely in the browser and uploads no data."],
     ["低成本知识库体验版", "Low-cost knowledge-base prototype"],
     ["覆盖热输入、WPS/WPQR、S960、香港焊缝检验和硬度试验。无需服务器或API密钥。", "Covers heat input, WPS/WPQR, S960, Hong Kong weld inspection and hardness testing. No server or API key is required."],
