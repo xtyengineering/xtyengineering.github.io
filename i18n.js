@@ -255,7 +255,8 @@
     ["首页", "Home"],
     ["博客", "Blog"],
     ["焊接工程知识", "WELDING ENGINEERING KNOWLEDGE"],
-    ["焊接工程师 · 高强钢", "WELDING ENGINEER · HIGH-STRENGTH STEEL"],
+    ["特许工程师 · 高强钢", "CHARTERED ENGINEER · HIGH-STRENGTH STEEL"],
+    ["XIAO Tingyu（CEng、MWeldI、MIMMM），特许工程师，研究方向包括高强钢焊接、材料性能和质量保证。", "XIAO Tingyu, CEng, MWeldI, MIMMM — Chartered Engineer and researcher focused on high-strength steel welding, material performance and quality assurance."],
     ["从焊接冶金到结构", "From weld metallurgy to structural "],
     ["性能。", "performance."],
     ["从焊接冶金到", "From weld metallurgy to "],
@@ -414,7 +415,6 @@
     ["Follow the evidence chain from the preliminary procedure to the qualification record, production WPS and permitted range of qualification.", "沿着从预焊接工艺规程到评定记录、生产用 WPS 及其允许评定范围的证据链展开。"],
     ["Separate test method, test level, quality level and acceptance rule—and connect them to traceable project decisions.", "区分检测方法、检测等级、质量等级和验收规则，并把它们连接到可追溯的工程决策。"],
     ["← Blog overview", "← 博客总览"],
-    ["WELDING ENGINEER · HIGH-STRENGTH STEEL", "焊接工程师 · 高强钢"],
     ["WELDABILITY & METALLURGY", "可焊性与冶金"],
     ["HIGH-STRENGTH STEEL & JOINT DESIGN", "高强钢与接头设计"],
     ["PROCEDURES & QUALIFICATION", "工艺与评定"],
@@ -500,8 +500,8 @@
     if (exact !== undefined) return `${leading}${exact}${trailing}`;
     return chineseEntries.reduce((text, [en, zh]) => text.split(en).join(zh), value);
   };
-  const attributes = [...document.querySelectorAll("[aria-label], [title], [alt]")].flatMap(element =>
-    ["aria-label", "title", "alt"]
+  const attributes = [...document.querySelectorAll("[aria-label], [title], [alt], [data-i18n-description]")].flatMap(element =>
+    ["aria-label", "title", "alt", "content"]
       .filter(name => element.hasAttribute(name))
       .map(name => [element, name, element.getAttribute(name)])
   );
