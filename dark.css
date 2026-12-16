@@ -280,8 +280,26 @@ html[lang="zh-CN"] .lang-zh-content { display: block; }
 .index-item h2, .index-item a { color: var(--accent); }
 .index-item p { color: #52686b; }
 
+.toolkit-head { padding-bottom: 22px; }
 .toolkit-head p { max-width: 700px; }
-.toolkit-jump { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 26px; }
+.toolkit-knowledge {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px 32px;
+  padding: 26px clamp(20px, 4vw, 40px);
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--paper);
+}
+.toolkit-knowledge h2 { margin: 0 0 6px; font: 500 clamp(24px, 3vw, 32px)/1.2 var(--serif); }
+.toolkit-knowledge p { margin: 0; color: #dbe8e3; font-size: 14px; }
+.toolkit-knowledge-action { display: grid; justify-items: center; gap: 6px; }
+.toolkit-knowledge .home-action { display: inline-flex; gap: 12px; padding: 10px 16px; border-radius: 6px; font-size: 14px; }
+.toolkit-knowledge .home-action:hover { background: #e7f0ea; }
+.toolkit-knowledge .home-action:focus-visible { outline: 2px solid var(--paper); outline-offset: 3px; }
+.toolkit-knowledge-action p { font-size: 12px; }
+.toolkit-jump { display: flex; flex-wrap: wrap; gap: 9px; margin: 18px 0 26px; }
 .toolkit-jump a { padding: 7px 12px; color: #52686b; background: #ffffff; border: 1px solid #cedbd9; font-size: 12px; }
 .toolkit-jump a:hover { color: #ffffff; background: var(--accent); border-color: var(--accent); }
 .toolkit-section { padding: 48px 0 70px; border-top: 1px solid var(--line); }
@@ -414,6 +432,8 @@ footer { color: #52686b; background: #ffffff; border-color: var(--line); }
   .side-block { margin-bottom: 14px; }
   .article { margin: 22px 14px 46px; padding: 39px 24px 52px; }
   .article h1 { font-size: 32px; }
+  .toolkit-knowledge { grid-template-columns: minmax(0, 1fr); }
+  .toolkit-knowledge-action { justify-items: start; }
   .toolkit-grid { grid-template-columns: 1fr; padding-bottom: 55px; }
   .toolkit-card, .toolkit-card-wide { grid-column: auto; min-height: 0; padding: 30px 24px; }
   .toolkit-card:before { left: 24px; }
