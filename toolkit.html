@@ -7,10 +7,10 @@
   <meta name="description" content="焊接与高强钢工程速查：计算公式、工艺评定、质量检验、材料与设计标准。">
   <link rel="stylesheet" href="style.css">
   <link rel="icon" href="favicon.svg?v=20260929-4" type="image/svg+xml">
-  <link rel="stylesheet" href="dark.css?v=20260928-11">
+  <link rel="stylesheet" href="dark.css?v=20261216-9">
   <script>document.documentElement.classList.add("i18n-loading")</script>
-  <script src="blog-nav.js?v=20260929-2" defer></script>
-  <script src="i18n.js?v=20261216-7" defer></script>
+  <script src="blog-nav.js?v=20261216-9" defer></script>
+  <script src="i18n.js?v=20261216-9" defer></script>
 </head>
 <body>
   <a href="#main" class="skip">跳至正文</a>
@@ -29,21 +29,18 @@
   <main id="main">
     <div class="wrap">
       <div class="page-head toolkit-head">
-        <div class="eyebrow">ENGINEERING TOOLKIT</div>
         <h1>工程工具箱</h1>
         <p>把常用计算、标准体系与文件关系，整理成可以随手查用的工程参考。</p>
         <div class="toolkit-jump" aria-label="工具箱分类">
-          <a href="knowledge-base.html">AI 知识库（需密码）</a>
           <a href="#calculations">计算公式</a>
-          <a href="#procedures">工艺与人员</a>
-          <a href="#inspection">质量与检验</a>
-          <a href="#materials">材料与设计</a>
+          <a href="#standards">常用标准地图</a>
+          <a href="#working-reference">工作速查</a>
+          <a href="knowledge-base.html">AI 知识库（需密码）</a>
         </div>
       </div>
 
       <section class="toolkit-section section-anchor" id="calculations">
         <div class="toolkit-section-head">
-          <div class="eyebrow">01 / CALCULATIONS</div>
           <h2>常用计算公式</h2>
           <p>用于快速核对定义和单位；工程取值仍应服从项目规范、工艺评定与材料制造商文件。</p>
         </div>
@@ -69,14 +66,16 @@
             <div class="toolkit-formula formula-small"><span>CEV</span> = C + Mn/6 + (Cr+Mo+V)/5 + (Ni+Cu)/15</div>
             <div class="toolkit-formula formula-small"><span>CET</span> = C + (Mn+Mo)/10 + (Cr+Cu)/20 + Ni/40</div>
             <p>合金元素采用质量百分数。CEV 与 CET 是不同的经验指标，不能直接互换，也不能单独作为预热温度或可焊性的最终判据。</p>
-            <a class="read" href="https://www.ssab.com/en/support/how-to-process/how-to-weld/preheating-and-interpass-temperature/carbon-equivalent" target="_blank" rel="noopener">SSAB 公式说明 <span>↗</span></a>
+            <div class="toolkit-links">
+              <a class="read" href="carbon-equivalent-preheat.html">阅读碳当量与预热详解 <span>→</span></a>
+              <a class="read" href="https://www.ssab.com/en/support/how-to-process/how-to-weld/preheating-and-interpass-temperature/carbon-equivalent" target="_blank" rel="noopener">SSAB 公式说明 <span>↗</span></a>
+            </div>
           </article>
         </div>
       </section>
 
       <section class="toolkit-section section-anchor" id="standards">
         <div class="toolkit-section-head">
-          <div class="eyebrow">02 / STANDARDS MAP</div>
           <h2>常用标准地图</h2>
           <p>先确认合同采用的规范体系，再进入具体标准。不同体系的评定范围、验收准则和术语不能直接混用。</p>
         </div>
@@ -96,6 +95,7 @@
             <a class="standard-item" href="https://www.iso.org/standard/81650.html" target="_blank" rel="noopener"><strong>ISO 3834 series</strong><span>熔化焊质量要求及适用质量等级的选择框架。</span><em>ISO ↗</em></a>
             <a class="standard-item" href="https://www.iso.org/standard/80209.html" target="_blank" rel="noopener"><strong>ISO 5817</strong><span>熔焊接头缺欠的 B、C、D 质量等级；B 为最高要求。</span><em>ISO ↗</em></a>
             <a class="standard-item" href="https://www.iso.org/standard/85705.html" target="_blank" rel="noopener"><strong>ISO 17635</strong><span>焊缝无损检测方法、检测技术与验收等级的选择原则。</span><em>ISO ↗</em></a>
+            <a class="standard-item" href="hong-kong-weld-inspection.html"><strong>香港钢结构规范</strong><span>查阅香港项目中的焊缝检验时机、范围与记录要求。</span><em>→</em></a>
           </article>
 
           <article class="standard-group">
@@ -120,7 +120,6 @@
 
       <section class="toolkit-section section-anchor" id="working-reference">
         <div class="toolkit-section-head">
-          <div class="eyebrow">03 / WORKING REFERENCE</div>
           <h2>工作速查</h2>
         </div>
         <div class="toolkit-grid">
@@ -138,7 +137,7 @@
             <div class="grade-row"><strong>S690</strong><span>钢拱、混合梁与减重设计</span></div>
             <div class="grade-row"><strong>S960</strong><span>加劲箱梁、焊接热过程与接头验证</span></div>
             <p>强度等级是检索入口；具体判断仍需结合产品、厚度、交货状态和工艺评定。</p>
-            <div class="toolkit-links"><a class="read" href="blog-high-strength-steel.html">Read Blog articles <span>→</span></a><a class="read" href="s960-welding.html">阅读 S960 技术文章 <span>→</span></a><a class="read" href="projects.html">查看工程应用 <span>→</span></a></div>
+            <div class="toolkit-links"><a class="read" href="blog-high-strength-steel.html">浏览高强钢专题 <span>→</span></a><a class="read" href="s960-welding.html">阅读 S960 技术文章 <span>→</span></a><a class="read" href="projects.html">查看工程应用 <span>→</span></a></div>
           </article>
         </div>
       </section>
