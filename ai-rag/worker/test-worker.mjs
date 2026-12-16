@@ -61,7 +61,7 @@ const full = await hit("/search", query, searchEnv(({ max_completion_tokens: lim
   budgets.push(limit);
   if (budgets.length === 1) return { choices: [{ finish_reason: "length", message: { content: "Incomplete text" } }] };
   return { choices: [{ finish_reason: "stop", message: { content: String.raw`2.2，\(\geq 50 \times\) \[1\]。
-Remarks 2.2: Unverified wording.` } }] };
+Remarks (2.2): Unverified wording.` } }] };
 }));
 assert.equal(full.status, 200);
 assert.deepEqual(budgets, [640, 960]);

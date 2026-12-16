@@ -74,7 +74,7 @@ const appendRemarks = (answerLanguage, answer, matches) => {
   });
   if (!notes.length) return answer;
   const summary = answer
-    .replace(/(?:^[ \t]*|(?<=[。.!?])[ \t]+)Remarks(?:[ \t]+[\d.]+)?[ \t]*[:：][^\n]*/gim, "")
+    .replace(/(?:^[ \t]*(?:\d+\.\d+[ \t]+)?|(?<=[。.!?])[ \t]+)Remarks(?:[ \t]+\(?\d+\.\d+\)?)?[ \t]*[:：][^\n]*/gim, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
   return [summary, ...notes].join("\n\n");
