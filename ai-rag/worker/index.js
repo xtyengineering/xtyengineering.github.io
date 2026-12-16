@@ -56,6 +56,8 @@ const normalizeAnswer = answer => answer
   .replace(/\\+\[([1-3])\\+\]/g, "[$1]")
   .replace(/\\+[()[\]]/g, "")
   .replace(/\\+(geq?|leq?|times|eta|mu)\b/g, (_, symbol) => displaySymbols[symbol])
+  .replace(/>[ \t]*=/g, "≥")
+  .replace(/<[ \t]*=/g, "≤")
   .replace(/\[((?:[1-3]\s*,\s*)+[1-3])\]/g, (_, numbers) =>
     numbers.split(",").map(number => `[${number.trim()}]`).join(" "))
   .trim();
@@ -113,7 +115,7 @@ const buildTranslationMessages = (answer, answerLanguage, terms) => {
   return [
     {
       role: "system",
-      content: `Translate the supplied welding answer into ${language}. Translate every heading and sentence. Preserve all technical facts, item numbers, numerical values, comparison operators, units, exclusions, and citations such as [1]. Do not add or remove facts or citations. Use the exact destination terms when these glossary entries apply: ${terms.map(term => term.glossary).join(", ") || "none"}. Output only the translation as plain text, using ordinary Unicode symbols and no Markdown or LaTeX.`
+      content: `Translate the supplied welding answer into ${language}. Translate every heading and sentence. Preserve all technical facts, item numbers, numerical values, comparison operators, units, exclusions, and citations such as [1]. Do not add or remove facts or citations. Use the exact destination terms when these glossary entries apply: ${terms.map(term => term.glossary).join(", ") || "none"}. Output only the translation as plain text, writing inequalities with Unicode symbols such as ≥ and ≤, and using no Markdown or LaTeX.`
     },
     { role: "user", content: answer }
   ];

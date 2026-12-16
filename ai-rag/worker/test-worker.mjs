@@ -85,11 +85,13 @@ const switched = await hit("/search", {
   assert.doesNotMatch(evidence[1].content, /裂纹细节/);
   languageAttempts += 1;
   if (languageAttempts === 1) return { response: "2.2 显微裂纹 [1]." };
-  return { response: "Item 2.2 applies [1]." };
+  return { response: "Item 2.2 applies when t >= 0.5 mm. A strict limit h < 3 mm remains strict [1]." };
 }));
 const switchedAnswer = (await switched.json()).answer;
 assert.equal(languageAttempts, 2);
 assert.match(switchedAnswer, /2\.2 Remarks: Usually only visible under a microscope\./);
+assert.match(switchedAnswer, /t ≥ 0\.5 mm/);
+assert.match(switchedAnswer, /h < 3 mm/);
 assert.doesNotMatch(switchedAnswer, /[\u3400-\u9fff]/);
 
 const unsupportedLanguage = await hit("/search", {
@@ -101,7 +103,7 @@ assert.equal(unsupportedLanguage.status, 400);
 const translationOptions = {
   ...query,
   body: JSON.stringify({
-    answerText: "A microcrack under item 2.2 is assessed at 50× magnification [1].",
+    answerText: "A microcrack under item 2.2 is visible at ≥ 50× magnification. Example limit: h ≤ 0.5 mm [1].",
     answerLanguage: "zh",
     sourceIds: [detailRow.id]
   })
@@ -110,14 +112,14 @@ let translations = 0;
 const translated = await hit("/translate", translationOptions, searchEnv(({ messages: prompt }) => {
   assert.match(prompt[0].content, /Simplified Chinese/);
   assert.match(prompt[0].content, /microcrack = 显微裂纹/);
-  assert.match(prompt[1].content, /50× magnification \[1\]/);
+  assert.match(prompt[1].content, /≥ 50× magnification/);
   translations += 1;
-  return { response: translations === 1 ? "2.2 微裂纹需要放大 50 倍 [1]。" : "2.2 显微裂纹需要放大 50 倍 [1]。" };
+  return { response: translations === 1 ? "2.2 微裂纹在放大倍率 >= 50 倍时可见。示例上限 h < = 0.5 mm [1]。" : "2.2 显微裂纹在放大倍率 >= 50 倍时可见。示例上限 h < = 0.5 mm [1]。" };
 }));
 assert.equal(translated.status, 200);
 const translatedResult = await translated.json();
 assert.equal(translations, 2);
-assert.equal(translatedResult.answerText, "2.2 显微裂纹需要放大 50 倍 [1]。");
+assert.equal(translatedResult.answerText, "2.2 显微裂纹在放大倍率 ≥ 50 倍时可见。示例上限 h ≤ 0.5 mm [1]。");
 assert.match(translatedResult.answer, /中文：通常只有在显微镜下才可见。/);
 assert.equal(translatedResult.matches[0].id, detailRow.id);
 
