@@ -101,7 +101,7 @@ assert.equal(unsupportedLanguage.status, 400);
 const translationOptions = {
   ...query,
   body: JSON.stringify({
-    answerText: "Item 2.2 is assessed at 50× magnification [1].",
+    answerText: "A microcrack under item 2.2 is assessed at 50× magnification [1].",
     answerLanguage: "zh",
     sourceIds: [detailRow.id]
   })
@@ -109,14 +109,15 @@ const translationOptions = {
 let translations = 0;
 const translated = await hit("/translate", translationOptions, searchEnv(({ messages: prompt }) => {
   assert.match(prompt[0].content, /Simplified Chinese/);
+  assert.match(prompt[0].content, /microcrack = 显微裂纹/);
   assert.match(prompt[1].content, /50× magnification \[1\]/);
   translations += 1;
-  return { response: translations === 1 ? "2.2 需要放大 60 倍 [1]。" : "2.2 需要放大 50 倍 [1]。" };
+  return { response: translations === 1 ? "2.2 微裂纹需要放大 50 倍 [1]。" : "2.2 显微裂纹需要放大 50 倍 [1]。" };
 }));
 assert.equal(translated.status, 200);
 const translatedResult = await translated.json();
 assert.equal(translations, 2);
-assert.equal(translatedResult.answerText, "2.2 需要放大 50 倍 [1]。");
+assert.equal(translatedResult.answerText, "2.2 显微裂纹需要放大 50 倍 [1]。");
 assert.match(translatedResult.answer, /中文：通常只有在显微镜下才可见。/);
 assert.equal(translatedResult.matches[0].id, detailRow.id);
 

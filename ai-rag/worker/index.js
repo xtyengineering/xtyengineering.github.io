@@ -103,12 +103,17 @@ const completeAnswer = async (ai, messages, answerLanguage, isValid = () => true
   return null;
 };
 
-const buildTranslationMessages = (answer, answerLanguage) => {
+const weldingTerms = [
+  { en: /\bcrater[ -]cracks?\b/i, zh: /弧坑裂纹/, glossary: "crater crack = 弧坑裂纹" },
+  { en: /\bmicro[ -]?cracks?\b/i, zh: /显微裂纹/, glossary: "microcrack = 显微裂纹" }
+];
+
+const buildTranslationMessages = (answer, answerLanguage, terms) => {
   const language = answerLanguage === "zh" ? "Simplified Chinese" : "English";
   return [
     {
       role: "system",
-      content: `Translate the supplied welding answer into ${language}. Translate every heading and sentence. Preserve all technical facts, item numbers, numerical values, comparison operators, units, exclusions, and citations such as [1]. Do not add or remove facts or citations. Output only the translation as plain text, using ordinary Unicode symbols and no Markdown or LaTeX.`
+      content: `Translate the supplied welding answer into ${language}. Translate every heading and sentence. Preserve all technical facts, item numbers, numerical values, comparison operators, units, exclusions, and citations such as [1]. Do not add or remove facts or citations. Use the exact destination terms when these glossary entries apply: ${terms.map(term => term.glossary).join(", ") || "none"}. Output only the translation as plain text, using ordinary Unicode symbols and no Markdown or LaTeX.`
     },
     { role: "user", content: answer }
   ];
@@ -171,9 +176,11 @@ const translateAnswer = async (request, env, origin) => {
 
   const matches = await getChunksByIds(env.DB, sourceIds);
   if (matches.length !== sourceIds.length) return json({ error: "Sources unavailable" }, 409, origin);
+  const sourceLanguage = answerLanguage === "zh" ? "en" : "zh";
+  const terms = weldingTerms.filter(term => term[sourceLanguage].test(answerText));
   const translated = await completeAnswer(
-    env.AI, buildTranslationMessages(answerText, answerLanguage), answerLanguage,
-    answer => sameNumbers(answerText, answer)
+    env.AI, buildTranslationMessages(answerText, answerLanguage, terms), answerLanguage,
+    answer => sameNumbers(answerText, answer) && terms.every(term => term[answerLanguage].test(answer))
   );
   if (!translated) return json({ error: "Complete translation unavailable" }, 503, origin);
   return json({ ...formatAnswer(answerLanguage, translated, matches), covered: true, generated: true, matches }, 200, origin);
