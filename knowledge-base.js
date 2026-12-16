@@ -42,6 +42,7 @@
   const isZh = () => document.documentElement.lang.startsWith("zh");
   let accessAttempt;
   let session;
+  let activeSearch;
 
   const request = (path, headers, body) => fetch(`${endpoint}/${path}`, {
     method: "POST", headers, body, cache: "no-store", redirect: "error"
@@ -56,6 +57,7 @@
   const lock = () => {
     accessAttempt = undefined;
     session = undefined;
+    activeSearch = undefined;
     unlocked.hidden = true;
     locked.hidden = false;
     form.reset();
@@ -111,7 +113,7 @@
     </div>`;
   };
 
-  const renderAnswer = data => {
+  const renderAnswer = (data, language) => {
     const matches = data.matches || [];
     const first = matches[0];
     if (!data.covered || !first || !data.answer?.trim()) {
@@ -143,7 +145,7 @@
     const scope = matches[citationNumbers[0] - 1]?.scope || first.scope || {};
     result.innerHTML = `<article class="kb-answer">
       <h2>${bilingual("Answer", "回答")}</h2>
-      <p class="kb-answer-main">${formatAnswer(data.answer, matches.length)}</p>
+      <p class="kb-answer-main" lang="${language === "zh" ? "zh-CN" : "en"}">${formatAnswer(data.answer, matches.length)}</p>
       ${scope.en || scope.zh ? `<p class="kb-scope"><strong>${bilingual("When this applies: ", "适用条件：")}</strong>${bilingual(scope.en || scope.zh, scope.zh || scope.en)}</p>` : ""}
       <section class="kb-sources" aria-labelledby="kb-sources-title">
         <h3 id="kb-sources-title">${bilingual("References", "参考来源")}</h3>
@@ -152,48 +154,68 @@
     </article>`;
   };
 
-  const render = async query => {
+  const renderInLanguage = async (search, language) => {
     const current = session;
-    if (!current || submit.disabled) return;
+    search.language = language;
+    const isCurrent = () => session === current && activeSearch === search && search.language === language;
+    setQueryPending(true);
+    showStatus("Preparing your answer…", "正在回答…");
+    let pending = search.answers.get(language);
+    if (!pending) {
+      pending = request("search", { ...current, "Content-Type": "application/json" }, JSON.stringify({
+        query: search.question,
+        answerLanguage: language
+      })).then(async response => ({ status: response.status, data: response.ok ? await response.json() : null }));
+      search.answers.set(language, pending);
+    }
+    try {
+      const { status, data } = await pending;
+      if (session !== current) return;
+      if (status === 401) {
+        lock();
+        accessStatus.innerHTML = bilingual("Enter the current password to continue.", "请输入当前访问密码以继续。");
+        return;
+      }
+      if (!data && search.answers.get(language) === pending) search.answers.delete(language);
+      if (!isCurrent()) return;
+      if (status === 429) showStatus("Too many requests. Try again in a minute.", "查询次数过多，请一分钟后再试。");
+      else if (data) renderAnswer(data, language);
+      else throw new Error("Search unavailable");
+    } catch {
+      if (search.answers.get(language) === pending) search.answers.delete(language);
+      if (isCurrent()) showStatus("Unable to answer right now. Please try again later.", "暂时无法回答，请稍后重试。");
+    } finally {
+      if (isCurrent()) setQueryPending(false);
+    }
+  };
+
+  const render = query => {
+    if (!session || submit.disabled) return;
     const question = query.trim();
     if (question.length < 2) {
+      activeSearch = undefined;
       showStatus("Enter a question to continue.", "请输入完整的问题。");
       input.focus();
       return;
     }
-    setQueryPending(true);
-    showStatus("Preparing your answer…", "正在回答…");
-    try {
-      const response = await request("search", { ...current, "Content-Type": "application/json" }, JSON.stringify({ query: question }));
-      if (session !== current) return;
-      if (response.status === 401) {
-        lock();
-        accessStatus.innerHTML = bilingual("Enter the current password to continue.", "请输入当前访问密码以继续。");
-      } else if (response.status === 429) {
-        showStatus("Too many requests. Try again in a minute.", "查询次数过多，请一分钟后再试。");
-      } else if (response.ok) {
-        const data = await response.json();
-        if (session === current) renderAnswer(data);
-      } else {
-        throw new Error("Search unavailable");
-      }
-    } catch {
-      if (session === current) showStatus("Unable to answer right now. Please try again later.", "暂时无法回答，请稍后重试。");
-    } finally {
-      if (session === current) setQueryPending(false);
-    }
+    activeSearch = { question, answers: new Map() };
+    void renderInLanguage(activeSearch, /[\u3400-\u9fff]/.test(question) ? "zh" : "en");
   };
+
+  document.addEventListener("xty-language-change", ({ detail: language }) => {
+    if (activeSearch) void renderInLanguage(activeSearch, language);
+  });
 
   form.addEventListener("submit", event => {
     event.preventDefault();
-    void render(input.value);
+    render(input.value);
   });
   document.querySelector("#kb-lock").addEventListener("click", lock);
   window.addEventListener("pagehide", lock);
   for (const button of examples) {
     button.addEventListener("click", () => {
       input.value = button.querySelector(isZh() ? '[data-l="zh"]' : '[data-l="en"]').textContent;
-      void render(input.value);
+      render(input.value);
     });
   }
 })();

@@ -593,6 +593,7 @@
     const url = new URL(location.href);
     url.searchParams.set("lang", control.dataset.lang);
     history.replaceState(null, "", url);
+    document.dispatchEvent(new CustomEvent("xty-language-change", { detail: control.dataset.lang }));
   });
 
   console.assert(translate("关于我") === "About", "Language dictionary self-check failed");
