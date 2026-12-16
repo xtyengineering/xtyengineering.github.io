@@ -183,6 +183,7 @@
     ["S690/S960 高强钢可焊性与氢致冷裂纹评估；焊接工艺评定与热循环窗口；焊接接头拉伸、弯曲、冲击、硬度及 CTOD 结果解读；光学显微镜、SEM/EDX 与 VT、MT、UT、PAUT 报告分析；机器人焊接操作与过程监控；技术指南编制、规范研究及 AI 支持的工程知识管理。", "S690/S960 weldability and hydrogen-assisted cold-cracking assessment; welding procedure qualification and thermal windows; interpretation of tensile, bend, impact, hardness and CTOD results; optical microscopy, SEM/EDX and VT, MT, UT and PAUT report analysis; robotic welding operation and process monitoring; technical-guide preparation, standards research and AI-supported engineering knowledge management."],
     ["出版与教育", "Publications and education"],
     ["已发表 10 篇 SCI 收录期刊论文，并获授权专利 1 项。", "Ten SCI-indexed journal papers published and one patent granted."],
+    ["谷歌学术 ↗", "Google Scholar ↗"],
     ["材料科学与工程工学硕士 · 东北大学", "Master of Engineering in Materials Science and Engineering · Northeastern University"],
     ["无机非金属材料工程工学学士 · 沈阳工业大学", "Bachelor of Engineering in Inorganic Non-Metallic Materials Engineering · Shenyang University of Technology"],
     ["电弧能量与热输入：定义、效率系数和单位", "Arc Energy and Heat Input: Definitions, Efficiency and Units"],
