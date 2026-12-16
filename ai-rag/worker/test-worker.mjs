@@ -36,4 +36,63 @@ assert.equal(granted.headers.get("Cache-Control"), "no-store");
 assert.deepEqual(await granted.json(), { ok: true });
 assert.equal((await hit("/admin/reindex", login(secret))).status, 401);
 
-console.log("PASS: authenticated access, fail-closed search, rate limit, admin isolation, and grounded prompt.");
+const detailRow = {
+  id: "crack-detail",
+  title_zh: "裂纹细节",
+  title_en: "Crack detail",
+  text_zh: "Remarks 2.1: 除另述类别外。\nRemarks 2.2: 通常只有在显微镜下才可见。",
+  text_en: "Remarks 2.1: Except for the separately listed types.\nRemarks 2.2: Usually only visible under a microscope.",
+  scope_zh: "核对适用标准。",
+  scope_en: "Check the governing standard.",
+  source_page: "Example standard",
+  source_url: "https://example.com",
+  source_section: "Table 1, items 2.1 and 2.2"
+};
+const query = { method: "POST", headers: { Authorization: `Bearer ${secret}` }, body: JSON.stringify({ query: "显微裂纹的要求？" }) };
+const searchEnv = generate => ({
+  ...env,
+  DB: { prepare: () => ({ bind: () => ({ all: async () => ({ results: [detailRow] }) }) }) },
+  VECTOR_INDEX: { query: async () => ({ matches: [{ id: detailRow.id, score: 0.8 }] }) },
+  AI: { run: async (model, input) => model.includes("bge-m3") ? { data: [[0.5]] } : generate(input) }
+});
+const budgets = [];
+const full = await hit("/search", query, searchEnv(({ max_completion_tokens: limit, messages: evidence }) => {
+  assert.doesNotMatch(evidence[1].content, /^Remarks 2\.2:/m);
+  budgets.push(limit);
+  if (budgets.length === 1) return { choices: [{ finish_reason: "length", message: { content: "Incomplete text" } }] };
+  return { choices: [{ finish_reason: "stop", message: { content: String.raw`2.2，\(\geq 50 \times\) \[1\]。
+Remarks 2.2: Unverified wording.` } }] };
+}));
+assert.equal(full.status, 200);
+assert.deepEqual(budgets, [640, 960]);
+const checked = (await full.json()).answer;
+assert.match(checked, /≥ 50 × \[1\]/);
+assert.match(checked, /2\.2 Remarks 原文：Usually only visible under a microscope\./);
+assert.match(checked, /中文：通常只有在显微镜下才可见。/);
+assert.doesNotMatch(checked, /2\.1 Remarks|Incomplete text|Unverified wording|\\/);
+
+const switched = await hit("/search", {
+  ...query,
+  body: JSON.stringify({ query: "显微裂纹的要求？", answerLanguage: "en" })
+}, searchEnv(({ messages: evidence }) => {
+  assert.match(evidence[0].content, /Answer in English/);
+  assert.match(evidence[1].content, /显微裂纹的要求/);
+  return { response: "Item 2.2 applies [1]." };
+}));
+const switchedAnswer = (await switched.json()).answer;
+assert.match(switchedAnswer, /2\.2 Remarks: Usually only visible under a microscope\./);
+assert.doesNotMatch(switchedAnswer, /中文/);
+
+const unsupportedLanguage = await hit("/search", {
+  ...query,
+  body: JSON.stringify({ query: "Microcracks?", answerLanguage: "fr" })
+});
+assert.equal(unsupportedLanguage.status, 400);
+
+const stillTruncated = await hit("/search", query, searchEnv(({ max_completion_tokens: limit }) => ({
+  response: "Incomplete text", usage: { completion_tokens: limit }
+})));
+assert.equal(stillTruncated.status, 503);
+assert.deepEqual(await stillTruncated.json(), { error: "Complete answer unavailable" });
+
+console.log("PASS: gated access, grounded prompt, verbatim remarks, readable symbols and complete answers only.");

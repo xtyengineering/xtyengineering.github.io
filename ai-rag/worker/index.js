@@ -3,6 +3,9 @@ const generationModel = "@cf/google/gemma-4-26b-a4b-it";
 const minimumScore = 0.55;
 const allowedOrigin = "https://xtyengineering.github.io";
 const encoder = new TextEncoder();
+const questionLanguage = value => /[\u3400-\u9fff]/.test(value) ? "zh" : "en";
+const remarkLine = /^Remarks ([\d.]+): (.+)$/gm;
+const withoutSourceRemarks = text => text.replace(remarkLine, "").trim();
 
 const embeddingText = chunk => [
   chunk.title.zh,
@@ -23,22 +26,77 @@ const rowToChunk = row => ({
 
 export const isCovered = matches => Boolean(matches[0] && matches[0].score >= minimumScore);
 
-export const buildMessages = (query, matches) => {
-  const language = /[\u3400-\u9fff]/.test(query) ? "Chinese" : "English";
+export const buildMessages = (query, matches, answerLanguage = questionLanguage(query)) => {
+  const language = answerLanguage === "zh" ? "Chinese" : "English";
   const evidence = matches.map((match, index) => [
     `[${index + 1}] ${match.title.zh} / ${match.title.en}`,
-    match.text.zh,
-    match.text.en,
+    withoutSourceRemarks(match.text.zh),
+    withoutSourceRemarks(match.text.en),
     `Scope: ${match.scope.zh} / ${match.scope.en}`,
     `Source: ${match.source.page}, ${match.source.section}`
   ].join("\n")).join("\n\n");
   return [
     {
       role: "system",
-      content: `You are a cautious welding knowledge-base assistant. Answer in ${language}. Use only the supplied evidence. Cite claims with [1], [2] or [3]. Do not invent requirements, parameters, standards or approvals. Keep the answer concise. Return plain text only: no Markdown, LaTeX, dollar-delimited math or backslash commands. Write formulas with Unicode symbols and /, for example: Arc energy = 60 × U × I / (1000 × v) kJ/mm.`
+      content: `You are a cautious welding knowledge-base assistant. Answer in ${language}. Use only the supplied evidence. Cite claims with [1], [2] or [3]. Do not invent requirements, parameters, standards or approvals. Preserve qualifiers such as "usually only", exclusions and conditional acceptance. State relevant limits on thickness and joint type. If asked for several items, answer each separately with its exact item number and finish all items. When asked for Remarks, name the relevant item numbers and cite their source. The app supplies the original Remarks and translation, so leave quotations and any Remarks section to the app. Never present the evidence's Scope as the standard's Remarks. Return plain text only: no Markdown, LaTeX, dollar-delimited math or backslash commands. Write formulas with Unicode symbols and /, for example: Arc energy = 60 × U × I / (1000 × v) kJ/mm.`
     },
     { role: "user", content: `Question:\n${query}\n\nEvidence:\n${evidence}` }
   ];
+};
+
+const displaySymbols = {
+  ge: "≥", geq: "≥", le: "≤", leq: "≤", times: "×", eta: "η", mu: "μ"
+};
+
+const normalizeAnswer = answer => answer
+  .replace(/\\+u(00d7|03b7|03bc|2264|2265)/gi, (_, hex) => String.fromCodePoint(Number.parseInt(hex, 16)))
+  .replace(/\\+\[([1-3])\\+\]/g, "[$1]")
+  .replace(/\\+[()[\]]/g, "")
+  .replace(/\\+(geq?|leq?|times|eta|mu)\b/g, (_, symbol) => displaySymbols[symbol])
+  .replace(/\[((?:[1-3]\s*,\s*)+[1-3])\]/g, (_, numbers) =>
+    numbers.split(",").map(number => `[${number.trim()}]`).join(" "))
+  .trim();
+
+const readRemarks = text => [...text.matchAll(remarkLine)]
+  .map(([, item, remark]) => [item, remark]);
+
+const appendRemarks = (answerLanguage, answer, matches) => {
+  const mentionedItems = new Set(answer.match(/\b\d+\.\d+\b/g) ?? []);
+  const notes = matches.flatMap((match, index) => {
+    const citation = `[${index + 1}]`;
+    if (!answer.includes(citation)) return [];
+    const translations = new Map(readRemarks(match.text.zh));
+    return readRemarks(match.text.en)
+      .filter(([item]) => mentionedItems.has(item))
+      .map(([item, original]) => answerLanguage === "zh" && translations.has(item)
+        ? `${item} Remarks 原文：${original}\n中文：${translations.get(item)} ${citation}`
+        : `${item} Remarks: ${original} ${citation}`);
+  });
+  if (!notes.length) return answer;
+  const summary = answer
+    .replace(/(?:^[ \t]*|(?<=[。.!?])[ \t]+)Remarks(?:[ \t]+[\d.]+)?[ \t]*[:：][^\n]*/gim, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return [summary, ...notes].join("\n\n");
+};
+
+const generateAnswer = async (ai, query, matches, answerLanguage) => {
+  const messages = buildMessages(query, matches, answerLanguage);
+  for (const maxTokens of [640, 960]) {
+    const completion = await ai.run(generationModel, {
+      messages,
+      max_completion_tokens: maxTokens,
+      temperature: 0.1,
+      chat_template_kwargs: { enable_thinking: false }
+    });
+    const choice = completion.choices?.[0];
+    const finishReason = choice?.finish_reason ?? completion.finish_reason;
+    if (finishReason === "length" || (!finishReason && completion.usage?.completion_tokens >= maxTokens)) continue;
+    const answer = completion.response || choice?.message?.content;
+    if (typeof answer !== "string" || !answer.trim()) break;
+    return appendRemarks(answerLanguage, normalizeAnswer(answer), matches);
+  }
+  return null;
 };
 
 const headers = origin => ({
@@ -123,12 +181,17 @@ export default {
       return json({ ok: true, dataBackend: "Cloudflare Vectorize + D1", embeddingModel, generationModel, chunks: row?.count || 0 }, 200, origin);
     }
 
-    const { query } = await request.json().catch(() => ({}));
+    const { query, answerLanguage: requestedLanguage } = await request.json().catch(() => null) ?? {};
     if (typeof query !== "string" || query.trim().length < 2 || query.length > 300) {
       return json({ error: "Query must contain 2 to 300 characters" }, 400, origin);
     }
+    const question = query.trim();
+    const answerLanguage = requestedLanguage === undefined ? questionLanguage(question) : requestedLanguage;
+    if (answerLanguage !== "en" && answerLanguage !== "zh") {
+      return json({ error: "Answer language must be en or zh" }, 400, origin);
+    }
 
-    const embeddings = await env.AI.run(embeddingModel, { text: [query.trim()] });
+    const embeddings = await env.AI.run(embeddingModel, { text: [question] });
     const queryVector = embeddings.data?.[0];
     if (!Array.isArray(queryVector)) throw new Error("Unexpected embedding response");
 
@@ -142,15 +205,9 @@ export default {
       return json({ dataBackend: "Cloudflare Vectorize + D1", embeddingModel, generationModel, covered: false, generated: false, answer: null, matches }, 200, origin);
     }
 
-    const completion = await env.AI.run(generationModel, {
-      messages: buildMessages(query.trim(), matches),
-      max_completion_tokens: 240,
-      temperature: 0.1,
-      chat_template_kwargs: { enable_thinking: false }
-    });
-    const answer = completion.response || completion.choices?.[0]?.message?.content;
-    if (typeof answer !== "string" || !answer.trim()) throw new Error("Unexpected generation response");
+    const answer = await generateAnswer(env.AI, question, matches, answerLanguage);
+    if (!answer) return json({ error: "Complete answer unavailable" }, 503, origin);
 
-    return json({ dataBackend: "Cloudflare Vectorize + D1", embeddingModel, generationModel, covered: true, generated: true, answer: answer.trim(), matches }, 200, origin);
+    return json({ dataBackend: "Cloudflare Vectorize + D1", embeddingModel, generationModel, covered: true, generated: true, answer, matches }, 200, origin);
   }
 };
