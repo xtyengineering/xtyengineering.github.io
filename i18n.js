@@ -21,6 +21,7 @@
     ["覆盖热输入、WPS/WPQR、S960、香港焊缝检验和硬度试验。无需服务器或API密钥。", "Covers heat input, WPS/WPQR, S960, Hong Kong weld inspection and hardness testing. No server or API key is required."],
     ["打开知识库", "Open knowledge base"],
     ["关于我", "About"],
+    ["订阅焊接技术通讯", "Subscribe to the welding newsletter"],
     ["按专题浏览", "BROWSE BY TOPIC"],
     ["博客专题", "Blog topics"],
     ["钢系杆拱桥结构模型示意图", "Architectural model illustration of a structurally coherent steel tied-arch bridge"],
