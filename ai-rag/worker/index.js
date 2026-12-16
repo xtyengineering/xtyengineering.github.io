@@ -27,20 +27,23 @@ const rowToChunk = row => ({
 export const isCovered = matches => Boolean(matches[0] && matches[0].score >= minimumScore);
 
 export const buildMessages = (query, matches, answerLanguage = questionLanguage(query)) => {
-  const language = answerLanguage === "zh" ? "Chinese" : "English";
+  const chinese = answerLanguage === "zh";
+  const language = chinese ? "Chinese" : "English";
+  const languageRule = chinese
+    ? "Write every heading and explanation in Chinese. Translate full sentences rather than repeating them in English."
+    : "Write every heading and explanation in English. Translate Chinese words from the question into English. Do not use any Chinese characters in the answer.";
   const evidence = matches.map((match, index) => [
-    `[${index + 1}] ${match.title.zh} / ${match.title.en}`,
-    withoutSourceRemarks(match.text.zh),
-    withoutSourceRemarks(match.text.en),
-    `Scope: ${match.scope.zh} / ${match.scope.en}`,
+    `[${index + 1}] ${match.title[answerLanguage]}`,
+    withoutSourceRemarks(match.text[answerLanguage]),
+    `Scope: ${match.scope[answerLanguage]}`,
     `Source: ${match.source.page}, ${match.source.section}`
   ].join("\n")).join("\n\n");
   return [
     {
       role: "system",
-      content: `You are a cautious welding knowledge-base assistant. Answer in ${language}. Use only the supplied evidence. Cite claims with [1], [2] or [3]. Do not invent requirements, parameters, standards or approvals. Preserve qualifiers such as "usually only", exclusions and conditional acceptance. State relevant limits on thickness and joint type. If asked for several items, answer each separately with its exact item number and finish all items. When asked for Remarks, name the relevant item numbers and cite their source. The app supplies the original Remarks and translation, so leave quotations and any Remarks section to the app. Never present the evidence's Scope as the standard's Remarks. Return plain text only: no Markdown, LaTeX, dollar-delimited math or backslash commands. Write formulas with Unicode symbols and /, for example: Arc energy = 60 × U × I / (1000 × v) kJ/mm.`
+      content: `You are a cautious welding knowledge-base assistant. Answer in ${language}, regardless of the question's language. ${languageRule} Use only the supplied evidence. Cite claims with [1], [2] or [3]. Do not invent requirements, parameters, standards or approvals. Preserve qualifiers such as "usually only", exclusions and conditional acceptance. State relevant limits on thickness and joint type. If asked for several items, answer each separately with its exact item number and finish all items. When asked for Remarks, name the relevant item numbers and cite their source. The app supplies the original Remarks and translation, so leave quotations and any Remarks section to the app. Never present the evidence's Scope as the standard's Remarks. Return plain text only: no Markdown, LaTeX, dollar-delimited math or backslash commands. Write formulas with Unicode symbols and /, for example: Arc energy = 60 × U × I / (1000 × v) kJ/mm.`
     },
-    { role: "user", content: `Question:\n${query}\n\nEvidence:\n${evidence}` }
+    { role: "user", content: `Question:\n${query}\n\nEvidence:\n${evidence}\n\nAnswer only in ${language}. ${languageRule}` }
   ];
 };
 
@@ -94,7 +97,9 @@ const generateAnswer = async (ai, query, matches, answerLanguage) => {
     if (finishReason === "length" || (!finishReason && completion.usage?.completion_tokens >= maxTokens)) continue;
     const answer = completion.response || choice?.message?.content;
     if (typeof answer !== "string" || !answer.trim()) break;
-    return appendRemarks(answerLanguage, normalizeAnswer(answer), matches);
+    const normalized = normalizeAnswer(answer);
+    if (questionLanguage(normalized) !== answerLanguage) continue;
+    return appendRemarks(answerLanguage, normalized, matches);
   }
   return null;
 };

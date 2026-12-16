@@ -60,7 +60,7 @@ const full = await hit("/search", query, searchEnv(({ max_completion_tokens: lim
   assert.doesNotMatch(evidence[1].content, /^Remarks 2\.2:/m);
   budgets.push(limit);
   if (budgets.length === 1) return { choices: [{ finish_reason: "length", message: { content: "Incomplete text" } }] };
-  return { choices: [{ finish_reason: "stop", message: { content: String.raw`2.2，\(\geq 50 \times\) \[1\]。
+  return { choices: [{ finish_reason: "stop", message: { content: String.raw`2.2 显微裂纹，\(\geq 50 \times\) \[1\]。
 Remarks (2.2): Unverified wording.` } }] };
 }));
 assert.equal(full.status, 200);
@@ -71,17 +71,23 @@ assert.match(checked, /2\.2 Remarks 原文：Usually only visible under a micros
 assert.match(checked, /中文：通常只有在显微镜下才可见。/);
 assert.doesNotMatch(checked, /2\.1 Remarks|Incomplete text|Unverified wording|\\/);
 
+let languageAttempts = 0;
 const switched = await hit("/search", {
   ...query,
   body: JSON.stringify({ query: "显微裂纹的要求？", answerLanguage: "en" })
 }, searchEnv(({ messages: evidence }) => {
   assert.match(evidence[0].content, /Answer in English/);
   assert.match(evidence[1].content, /显微裂纹的要求/);
+  assert.match(evidence[1].content, /Crack detail/);
+  assert.doesNotMatch(evidence[1].content, /裂纹细节/);
+  languageAttempts += 1;
+  if (languageAttempts === 1) return { response: "2.2 显微裂纹 [1]." };
   return { response: "Item 2.2 applies [1]." };
 }));
 const switchedAnswer = (await switched.json()).answer;
+assert.equal(languageAttempts, 2);
 assert.match(switchedAnswer, /2\.2 Remarks: Usually only visible under a microscope\./);
-assert.doesNotMatch(switchedAnswer, /中文/);
+assert.doesNotMatch(switchedAnswer, /[\u3400-\u9fff]/);
 
 const unsupportedLanguage = await hit("/search", {
   ...query,
