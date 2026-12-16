@@ -1,1 +1,4 @@
 .wrangler/
+/ai-rag/corpus.json
+.dev.vars
+.dev.vars.*
