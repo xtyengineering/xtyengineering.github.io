@@ -75,6 +75,8 @@
     .kb-example:hover { border-color: var(--steel); }
     #kb-access-status { margin: 9px 0 0; color: var(--muted); font-size: 14px; }
     #kb-access-status:empty { display: none; }
+    .kb-notice { margin: 12px 0 0; padding: 10px 14px; border-inline-start: 2px solid var(--line); color: var(--muted); font-size: 14px; line-height: 1.6; }
+    .kb-notice strong { display: block; margin-bottom: 2px; color: var(--ink); }
     #kb-result:not(:empty) { margin-top: 18px; }
     .kb-answer { border-left: 3px solid var(--steel); }
     .kb-answer h2, .kb-state h2 { margin: 0 0 10px; font-size: 21px; line-height: 1.3; }
@@ -124,7 +126,7 @@
             <button class="kb-lock" id="kb-lock" type="button"><span data-l="en">Lock</span><span data-l="zh">锁定</span></button>
           </div>
           <p class="kb-hint" id="kb-hint"><span data-l="en">For a project-specific question, you can add the steel grade, plate thickness or applicable standard.</span><span data-l="zh">如果涉及具体工程，可以补充钢级、板厚或适用规范。</span></p>
-          <textarea id="kb-query" aria-describedby="kb-hint" required minlength="2" maxlength="300"></textarea>
+          <textarea id="kb-query" aria-describedby="kb-hint kb-notice" required minlength="2" maxlength="300"></textarea>
           <div class="kb-actions">
             <button class="kb-submit" type="submit"><span data-l="en">Ask</span><span data-l="zh">提问</span></button>
           </div>
@@ -139,6 +141,10 @@
           </div>
         </div>
       </section>
+      <p class="kb-notice" id="kb-notice">
+        <span data-l="en"><strong>Use of this tool</strong>AI-generated answers are for reference only. For design, fabrication, inspection or acceptance, consult the original text of the applicable standards and editions, and follow the project contract and technical specifications.</span>
+        <span data-l="zh"><strong>使用说明</strong>AI 生成的回答仅供参考。设计、制造、检验或验收时，请核对项目适用版本的标准原文，并按合同及项目技术文件执行。</span>
+      </p>
       <div id="kb-result" aria-live="polite"></div>
     </div>
   </main>
