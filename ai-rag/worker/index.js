@@ -5,7 +5,14 @@ const allowedOrigin = "https://xtyengineering.github.io";
 const encoder = new TextEncoder();
 const questionLanguage = value => /[\u3400-\u9fff]/.test(value) ? "zh" : "en";
 const remarkLine = /^Remarks ([\d.]+): (.+)$/gm;
-const withoutSourceRemarks = text => text.replace(remarkLine, "").trim();
+const answerRowsLine = /^Answer rows: (.+)$/m;
+const answerRows = Symbol("reviewed answer rows");
+
+const readAnswerRows = text => {
+  const metadata = text.match(answerRowsLine);
+  if (!metadata) return null;
+  try { return JSON.parse(metadata[1]); } catch { return null; }
+};
 
 const embeddingText = chunk => [
   chunk.title.zh,
@@ -19,9 +26,10 @@ const embeddingText = chunk => [
 const rowToChunk = row => ({
   id: row.id,
   title: { zh: row.title_zh, en: row.title_en },
-  text: { zh: row.text_zh, en: row.text_en },
+  text: { zh: row.text_zh.replace(answerRowsLine, "").trim(), en: row.text_en.replace(answerRowsLine, "").trim() },
   scope: { zh: row.scope_zh, en: row.scope_en },
-  source: { page: row.source_page, url: row.source_url, section: row.source_section }
+  source: { page: row.source_page, url: row.source_url, section: row.source_section },
+  [answerRows]: { zh: readAnswerRows(row.text_zh), en: readAnswerRows(row.text_en) }
 });
 
 export const isCovered = matches => Boolean(matches[0] && matches[0].score >= minimumScore);
@@ -34,14 +42,14 @@ export const buildMessages = (query, matches, answerLanguage = questionLanguage(
     : "Write every heading and explanation in English. Translate Chinese words from the question into English. Do not use any Chinese characters in the answer.";
   const evidence = matches.map((match, index) => [
     `[${index + 1}] ${match.title[answerLanguage]}`,
-    withoutSourceRemarks(match.text[answerLanguage]),
+    match.text[answerLanguage].replace(remarkLine, "").trim(),
     `Scope: ${match.scope[answerLanguage]}`,
     `Source: ${match.source.page}, ${match.source.section}`
   ].join("\n")).join("\n\n");
   return [
     {
       role: "system",
-      content: `You are a cautious welding knowledge-base assistant. Answer in ${language}, regardless of the question's language. ${languageRule} Use only the supplied evidence. Cite claims with [1], [2] or [3]. Do not invent requirements, parameters, standards or approvals. Preserve qualifiers such as "usually only", exclusions and conditional acceptance. State relevant limits on thickness and joint type. If asked for several items, answer each separately with its exact item number and finish all items. When asked for Remarks, name the relevant item numbers and cite their source. The app supplies the original Remarks and translation, so leave quotations and any Remarks section to the app. Never present the evidence's Scope as the standard's Remarks. Return plain text only: no Markdown, LaTeX, dollar-delimited math or backslash commands. Write formulas with Unicode symbols and /, for example: Arc energy = 60 × U × I / (1000 × v) kJ/mm.`
+      content: `You are a cautious welding knowledge-base assistant. Answer in ${language}, regardless of the question's language. ${languageRule} Use only the supplied evidence. Cite claims with [1], [2] or [3]. Do not invent requirements, parameters, standards or approvals. Preserve qualifiers such as "usually only", exclusions and conditional acceptance. State relevant limits on thickness and joint type. When citing ISO 5817 Table 1, identify its item number as "Table 1, item …" (or "表 1 第 … 项") and distinguish it from an ISO 6520-1 imperfection code. Give the conclusion and any supporting conditions or remarks together for each imperfection before moving to the next. Do not create a separate remarks section or treat a card's Scope as an official remark. Return plain text only: no Markdown, LaTeX, dollar-delimited math or backslash commands. Write formulas with Unicode symbols and /, for example: Arc energy = 60 × U × I / (1000 × v) kJ/mm.`
     },
     { role: "user", content: `Question:\n${query}\n\nEvidence:\n${evidence}\n\nAnswer only in ${language}. ${languageRule}` }
   ];
@@ -62,27 +70,23 @@ const normalizeAnswer = answer => answer
     numbers.split(",").map(number => `[${number.trim()}]`).join(" "))
   .trim();
 
-const readRemarks = text => [...text.matchAll(remarkLine)]
-  .map(([, item, remark]) => [item, remark]);
+const crackItems = [
+  ["1.1", /表面裂[纹缝]|\bsurface cracks?\b|\b1\.1\b/i],
+  ["1.2", /(?:弧坑|收弧).{0,20}裂[纹缝]|\bcrater[ -]cracks?\b|\b(?:104|1\.2)\b/i],
+  ["2.1", /内部裂[纹缝]|\binternal cracks?\b|\b2\.1\b/i],
+  ["2.2", /显微裂[纹缝]|\bmicro[ -]?cracks?\b|\b(?:1001|2\.2)\b/i]
+];
 
-const formatAnswer = (answerLanguage, answer, matches) => {
-  const mentionedItems = new Set(answer.match(/\b\d+\.\d+\b/g) ?? []);
-  const notes = matches.flatMap((match, index) => {
-    const citation = `[${index + 1}]`;
-    if (!answer.includes(citation)) return [];
-    const translations = new Map(readRemarks(match.text.zh));
-    return readRemarks(match.text.en)
-      .filter(([item]) => mentionedItems.has(item))
-      .map(([item, original]) => answerLanguage === "zh" && translations.has(item)
-        ? `${item} Remarks 原文：${original}\n中文：${translations.get(item)} ${citation}`
-        : `${item} Remarks: ${original} ${citation}`);
-  });
-  if (!notes.length) return { answer, answerText: answer };
-  const summary = answer
-    .replace(/(?:^[ \t]*(?:\d+\.\d+[ \t]+)?|(?<=[。.!?])[ \t]+)Remarks(?:[ \t]+\(?\d+\.\d+\)?)?[ \t]*[:：][^\n]*/gim, "")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-  return { answer: [summary, ...notes].join("\n\n"), answerText: summary };
+const reviewedCrackAnswer = (question, matches, answerLanguage) => {
+  const card = matches.find(match => match.id === "iso-5817-2023-weld-cracks" && isCovered([match]));
+  const detail = card?.[answerRows][answerLanguage];
+  if (!detail || /5817\s*[:：-]\s*(?!2023)\d{4}|\b(?:AWS|ASME|API 1104)\b/i.test(question)) return null;
+  if (/气孔|缩孔|未熔合|成因|原因|机理|预防|修复|无损|预热|延迟|氢致|\b(?:porosity|cavity|causes?|prevent(?:ion)?|repair|preheat|hydrogen|fatigue|cold[- ]cracking|NDT)\b/i.test(question)) return null;
+  const selected = crackItems.filter(([, pattern]) => pattern.test(question)).map(([item]) => item);
+  if (!selected.length && !/裂[纹缝]|\bcrack(?:s|ing)?\b|ISO\s*6520-1.*\b100\b/i.test(question)) return null;
+  const rows = selected.length ? detail.rows.filter(row => selected.includes(row.item)) : detail.rows;
+  const answer = [detail.lead, ...rows.map(row => [row.name, row.decision, row.remark, row.note].filter(Boolean).join(" · ")), detail.context].join("\n\n");
+  return { covered: true, generated: false, answer, reviewed: { ...detail, rows }, matches: [card] };
 };
 
 const completeAnswer = async (ai, messages, answerLanguage, isValid = () => true) => {
@@ -185,7 +189,7 @@ const translateAnswer = async (request, env, origin) => {
     answer => sameNumbers(answerText, answer) && terms.every(term => term[answerLanguage].test(answer))
   );
   if (!translated) return json({ error: "Complete translation unavailable" }, 503, origin);
-  return json({ ...formatAnswer(answerLanguage, translated, matches), covered: true, generated: true, matches }, 200, origin);
+  return json({ answer: translated, answerText: translated, covered: true, generated: true, matches }, 200, origin);
 };
 
 const reindex = async env => {
@@ -255,12 +259,15 @@ export default {
       return json({ dataBackend: "Cloudflare Vectorize + D1", embeddingModel, generationModel, covered: false, generated: false, answer: null, matches }, 200, origin);
     }
 
+    const reviewed = reviewedCrackAnswer(question, matches, answerLanguage);
+    if (reviewed) return json(reviewed, 200, origin);
+
     const answer = await completeAnswer(env.AI, buildMessages(question, matches, answerLanguage), answerLanguage);
     if (!answer) return json({ error: "Complete answer unavailable" }, 503, origin);
 
     return json({
       dataBackend: "Cloudflare Vectorize + D1", embeddingModel, generationModel, covered: true,
-      generated: true, ...formatAnswer(answerLanguage, answer, matches), matches
+      generated: true, answer, answerText: answer, matches
     }, 200, origin);
   }
 };

@@ -2,6 +2,9 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 const corpus = JSON.parse(readFileSync(new URL("./corpus.json", import.meta.url)));
 const sql = value => `'${String(value).replaceAll("'", "''")}'`;
+const textFor = (chunk, language) => chunk.answer?.[language]
+  ? `${chunk.text[language]}\nAnswer rows: ${JSON.stringify(chunk.answer[language])}`
+  : chunk.text[language];
 const statements = [];
 
 for (const chunk of corpus) {
@@ -9,8 +12,8 @@ for (const chunk of corpus) {
     chunk.id,
     chunk.title.zh,
     chunk.title.en,
-    chunk.text.zh,
-    chunk.text.en,
+    textFor(chunk, "zh"),
+    textFor(chunk, "en"),
     chunk.scope.zh,
     chunk.scope.en,
     chunk.source.page,

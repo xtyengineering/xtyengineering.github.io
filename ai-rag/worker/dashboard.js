@@ -3,6 +3,16 @@ const generationModel = "@cf/google/gemma-4-26b-a4b-it";
 const minimumScore = 0.55;
 const allowedOrigin = "https://xtyengineering.github.io";
 const encoder = new TextEncoder();
+const questionLanguage = value => /[\u3400-\u9fff]/.test(value) ? "zh" : "en";
+const remarkLine = /^Remarks ([\d.]+): (.+)$/gm;
+const answerRowsLine = /^Answer rows: (.+)$/m;
+const answerRows = Symbol("reviewed answer rows");
+
+const readAnswerRows = text => {
+  const metadata = text.match(answerRowsLine);
+  if (!metadata) return null;
+  try { return JSON.parse(metadata[1]); } catch { return null; }
+};
 
 const embeddingText = chunk => [
   chunk.title.zh,
@@ -16,29 +26,109 @@ const embeddingText = chunk => [
 const rowToChunk = row => ({
   id: row.id,
   title: { zh: row.title_zh, en: row.title_en },
-  text: { zh: row.text_zh, en: row.text_en },
+  text: { zh: row.text_zh.replace(answerRowsLine, "").trim(), en: row.text_en.replace(answerRowsLine, "").trim() },
   scope: { zh: row.scope_zh, en: row.scope_en },
-  source: { page: row.source_page, url: row.source_url, section: row.source_section }
+  source: { page: row.source_page, url: row.source_url, section: row.source_section },
+  [answerRows]: { zh: readAnswerRows(row.text_zh), en: readAnswerRows(row.text_en) }
 });
 
 export const isCovered = matches => Boolean(matches[0] && matches[0].score >= minimumScore);
 
-export const buildMessages = (query, matches) => {
-  const language = /[\u3400-\u9fff]/.test(query) ? "Chinese" : "English";
+export const buildMessages = (query, matches, answerLanguage = questionLanguage(query)) => {
+  const chinese = answerLanguage === "zh";
+  const language = chinese ? "Chinese" : "English";
+  const languageRule = chinese
+    ? "Write every heading and explanation in Chinese. Translate full sentences rather than repeating them in English."
+    : "Write every heading and explanation in English. Translate Chinese words from the question into English. Do not use any Chinese characters in the answer.";
   const evidence = matches.map((match, index) => [
-    `[${index + 1}] ${match.title.zh} / ${match.title.en}`,
-    match.text.zh,
-    match.text.en,
-    `Scope: ${match.scope.zh} / ${match.scope.en}`,
+    `[${index + 1}] ${match.title[answerLanguage]}`,
+    match.text[answerLanguage].replace(remarkLine, "").trim(),
+    `Scope: ${match.scope[answerLanguage]}`,
     `Source: ${match.source.page}, ${match.source.section}`
   ].join("\n")).join("\n\n");
   return [
     {
       role: "system",
-      content: `You are a cautious welding knowledge-base assistant. Answer in ${language}. Use only the supplied evidence. Cite claims with [1], [2] or [3]. Do not invent requirements, parameters, standards or approvals. Keep the answer concise. Return plain text only: no Markdown, LaTeX, dollar-delimited math or backslash commands. Write formulas with Unicode symbols and /, for example: Arc energy = 60 × U × I / (1000 × v) kJ/mm.`
+      content: `You are a cautious welding knowledge-base assistant. Answer in ${language}, regardless of the question's language. ${languageRule} Use only the supplied evidence. Cite claims with [1], [2] or [3]. Do not invent requirements, parameters, standards or approvals. Preserve qualifiers such as "usually only", exclusions and conditional acceptance. State relevant limits on thickness and joint type. When citing ISO 5817 Table 1, identify its item number as "Table 1, item …" (or "表 1 第 … 项") and distinguish it from an ISO 6520-1 imperfection code. Give the conclusion and any supporting conditions or remarks together for each imperfection before moving to the next. Do not create a separate remarks section or treat a card's Scope as an official remark. Return plain text only: no Markdown, LaTeX, dollar-delimited math or backslash commands. Write formulas with Unicode symbols and /, for example: Arc energy = 60 × U × I / (1000 × v) kJ/mm.`
     },
-    { role: "user", content: `Question:\n${query}\n\nEvidence:\n${evidence}` }
+    { role: "user", content: `Question:\n${query}\n\nEvidence:\n${evidence}\n\nAnswer only in ${language}. ${languageRule}` }
   ];
+};
+
+const displaySymbols = {
+  ge: "≥", geq: "≥", le: "≤", leq: "≤", times: "×", eta: "η", mu: "μ"
+};
+
+const normalizeAnswer = answer => answer
+  .replace(/\\+u(00d7|03b7|03bc|2264|2265)/gi, (_, hex) => String.fromCodePoint(Number.parseInt(hex, 16)))
+  .replace(/\\+\[([1-3])\\+\]/g, "[$1]")
+  .replace(/\\+[()[\]]/g, "")
+  .replace(/\\+(geq?|leq?|times|eta|mu)\b/g, (_, symbol) => displaySymbols[symbol])
+  .replace(/>[ \t]*=/g, "≥")
+  .replace(/<[ \t]*=/g, "≤")
+  .replace(/\[((?:[1-3]\s*,\s*)+[1-3])\]/g, (_, numbers) =>
+    numbers.split(",").map(number => `[${number.trim()}]`).join(" "))
+  .trim();
+
+const crackItems = [
+  ["1.1", /表面裂[纹缝]|\bsurface cracks?\b|\b1\.1\b/i],
+  ["1.2", /(?:弧坑|收弧).{0,20}裂[纹缝]|\bcrater[ -]cracks?\b|\b(?:104|1\.2)\b/i],
+  ["2.1", /内部裂[纹缝]|\binternal cracks?\b|\b2\.1\b/i],
+  ["2.2", /显微裂[纹缝]|\bmicro[ -]?cracks?\b|\b(?:1001|2\.2)\b/i]
+];
+
+const reviewedCrackAnswer = (question, matches, answerLanguage) => {
+  const card = matches.find(match => match.id === "iso-5817-2023-weld-cracks" && isCovered([match]));
+  const detail = card?.[answerRows][answerLanguage];
+  if (!detail || /5817\s*[:：-]\s*(?!2023)\d{4}|\b(?:AWS|ASME|API 1104)\b/i.test(question)) return null;
+  if (/气孔|缩孔|未熔合|成因|原因|机理|预防|修复|无损|预热|延迟|氢致|\b(?:porosity|cavity|causes?|prevent(?:ion)?|repair|preheat|hydrogen|fatigue|cold[- ]cracking|NDT)\b/i.test(question)) return null;
+  const selected = crackItems.filter(([, pattern]) => pattern.test(question)).map(([item]) => item);
+  if (!selected.length && !/裂[纹缝]|\bcrack(?:s|ing)?\b|ISO\s*6520-1.*\b100\b/i.test(question)) return null;
+  const rows = selected.length ? detail.rows.filter(row => selected.includes(row.item)) : detail.rows;
+  const answer = [detail.lead, ...rows.map(row => [row.name, row.decision, row.remark, row.note].filter(Boolean).join(" · ")), detail.context].join("\n\n");
+  return { covered: true, generated: false, answer, reviewed: { ...detail, rows }, matches: [card] };
+};
+
+const completeAnswer = async (ai, messages, answerLanguage, isValid = () => true) => {
+  for (const maxTokens of [640, 960]) {
+    const completion = await ai.run(generationModel, {
+      messages,
+      max_completion_tokens: maxTokens,
+      temperature: 0.1,
+      chat_template_kwargs: { enable_thinking: false }
+    });
+    const choice = completion.choices?.[0];
+    const finishReason = choice?.finish_reason ?? completion.finish_reason;
+    if (finishReason === "length" || (!finishReason && completion.usage?.completion_tokens >= maxTokens)) continue;
+    const answer = completion.response || choice?.message?.content;
+    if (typeof answer !== "string" || !answer.trim()) break;
+    const normalized = normalizeAnswer(answer);
+    if (questionLanguage(normalized) !== answerLanguage || !isValid(normalized)) continue;
+    return normalized;
+  }
+  return null;
+};
+
+const weldingTerms = [
+  { en: /\bcrater[ -]cracks?\b/i, zh: /弧坑裂纹/, glossary: "crater crack = 弧坑裂纹" },
+  { en: /\bmicro[ -]?cracks?\b/i, zh: /显微裂纹/, glossary: "microcrack = 显微裂纹" }
+];
+
+const buildTranslationMessages = (answer, answerLanguage, terms) => {
+  const language = answerLanguage === "zh" ? "Simplified Chinese" : "English";
+  return [
+    {
+      role: "system",
+      content: `Translate the supplied welding answer into ${language}. Translate every heading and sentence. Preserve all technical facts, item numbers, numerical values, comparison operators, units, exclusions, and citations such as [1]. Do not add or remove facts or citations. Use the exact destination terms when these glossary entries apply: ${terms.map(term => term.glossary).join(", ") || "none"}. Output only the translation as plain text, writing inequalities with Unicode symbols such as ≥ and ≤, and using no Markdown or LaTeX.`
+    },
+    { role: "user", content: answer }
+  ];
+};
+
+const sameNumbers = (original, translated) => {
+  const numbers = text => [...new Set(text.match(/\d+(?:\.\d+)?/g) ?? [])].sort().join(",");
+  const citations = text => [...new Set(text.match(/\[\d+\]/g) ?? [])].sort().join(",");
+  return numbers(original) === numbers(translated) && citations(original) === citations(translated);
 };
 
 const headers = origin => ({
@@ -82,6 +172,26 @@ const getChunksByIds = async (db, ids) => {
   return ids.map(id => byId.get(id)).filter(Boolean);
 };
 
+const translateAnswer = async (request, env, origin) => {
+  const { answerText, answerLanguage, sourceIds } = await request.json().catch(() => null) ?? {};
+  if (typeof answerText !== "string" || !answerText.trim() || answerText.length > 10000 ||
+      !["en", "zh"].includes(answerLanguage) || !Array.isArray(sourceIds) || sourceIds.length < 1 ||
+      sourceIds.length > 3 || sourceIds.some(id => typeof id !== "string" || !/^[a-z0-9-]{1,64}$/.test(id))) {
+    return json({ error: "Invalid translation request" }, 400, origin);
+  }
+
+  const matches = await getChunksByIds(env.DB, sourceIds);
+  if (matches.length !== sourceIds.length) return json({ error: "Sources unavailable" }, 409, origin);
+  const sourceLanguage = answerLanguage === "zh" ? "en" : "zh";
+  const terms = weldingTerms.filter(term => term[sourceLanguage].test(answerText));
+  const translated = await completeAnswer(
+    env.AI, buildTranslationMessages(answerText, answerLanguage, terms), answerLanguage,
+    answer => sameNumbers(answerText, answer) && terms.every(term => term[answerLanguage].test(answer))
+  );
+  if (!translated) return json({ error: "Complete translation unavailable" }, 503, origin);
+  return json({ answer: translated, answerText: translated, covered: true, generated: true, matches }, 200, origin);
+};
+
 const reindex = async env => {
   const { results } = await env.DB.prepare("SELECT * FROM chunks WHERE is_public = 1 ORDER BY id").all();
   const chunks = results.map(rowToChunk);
@@ -111,24 +221,31 @@ export default {
     const isHealth = request.method === "GET" && url.pathname === "/health";
     const isAccess = request.method === "POST" && url.pathname === "/access";
     const isSearch = request.method === "POST" && url.pathname === "/search";
-    if (!isHealth && !isAccess && !isSearch) {
+    const isTranslate = request.method === "POST" && url.pathname === "/translate";
+    if (!isHealth && !isAccess && !isSearch && !isTranslate) {
       return json({ error: "Use POST /search" }, 404, origin);
     }
 
     const refusal = await authorize(request, env, origin);
     if (refusal) return refusal;
     if (isAccess) return json({ ok: true }, 200, origin);
+    if (isTranslate) return translateAnswer(request, env, origin);
     if (isHealth) {
       const row = await env.DB.prepare("SELECT COUNT(*) AS count FROM chunks WHERE is_public = 1").first();
       return json({ ok: true, dataBackend: "Cloudflare Vectorize + D1", embeddingModel, generationModel, chunks: row?.count || 0 }, 200, origin);
     }
 
-    const { query } = await request.json().catch(() => ({}));
+    const { query, answerLanguage: requestedLanguage } = await request.json().catch(() => null) ?? {};
     if (typeof query !== "string" || query.trim().length < 2 || query.length > 300) {
       return json({ error: "Query must contain 2 to 300 characters" }, 400, origin);
     }
+    const question = query.trim();
+    const answerLanguage = requestedLanguage === undefined ? questionLanguage(question) : requestedLanguage;
+    if (answerLanguage !== "en" && answerLanguage !== "zh") {
+      return json({ error: "Answer language must be en or zh" }, 400, origin);
+    }
 
-    const embeddings = await env.AI.run(embeddingModel, { text: [query.trim()] });
+    const embeddings = await env.AI.run(embeddingModel, { text: [question] });
     const queryVector = embeddings.data?.[0];
     if (!Array.isArray(queryVector)) throw new Error("Unexpected embedding response");
 
@@ -142,15 +259,15 @@ export default {
       return json({ dataBackend: "Cloudflare Vectorize + D1", embeddingModel, generationModel, covered: false, generated: false, answer: null, matches }, 200, origin);
     }
 
-    const completion = await env.AI.run(generationModel, {
-      messages: buildMessages(query.trim(), matches),
-      max_completion_tokens: 240,
-      temperature: 0.1,
-      chat_template_kwargs: { enable_thinking: false }
-    });
-    const answer = completion.response || completion.choices?.[0]?.message?.content;
-    if (typeof answer !== "string" || !answer.trim()) throw new Error("Unexpected generation response");
+    const reviewed = reviewedCrackAnswer(question, matches, answerLanguage);
+    if (reviewed) return json(reviewed, 200, origin);
 
-    return json({ dataBackend: "Cloudflare Vectorize + D1", embeddingModel, generationModel, covered: true, generated: true, answer: answer.trim(), matches }, 200, origin);
+    const answer = await completeAnswer(env.AI, buildMessages(question, matches, answerLanguage), answerLanguage);
+    if (!answer) return json({ error: "Complete answer unavailable" }, 503, origin);
+
+    return json({
+      dataBackend: "Cloudflare Vectorize + D1", embeddingModel, generationModel, covered: true,
+      generated: true, answer, answerText: answer, matches
+    }, 200, origin);
   }
 };

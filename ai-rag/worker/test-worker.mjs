@@ -61,17 +61,15 @@ const full = await hit("/search", query, searchEnv(({ max_completion_tokens: lim
   assert.doesNotMatch(evidence[1].content, /^Remarks 2\.2:/m);
   budgets.push(limit);
   if (budgets.length === 1) return { choices: [{ finish_reason: "length", message: { content: "Incomplete text" } }] };
-  return { choices: [{ finish_reason: "stop", message: { content: String.raw`2.2 显微裂纹，\(\geq 50 \times\) \[1\]。
-Remarks (2.2): Unverified wording.` } }] };
+  return { choices: [{ finish_reason: "stop", message: { content: String.raw`表 1 第 2.2 项显微裂纹通常只有在显微镜下才可见，放大倍数 \(\geq 50 \times\) \[1\]。` } }] };
 }));
 assert.equal(full.status, 200);
 assert.deepEqual(budgets, [640, 960]);
 const completed = await full.json();
 const checked = completed.answer;
 assert.match(checked, /≥ 50 × \[1\]/);
-assert.match(checked, /2\.2 Remarks 原文：Usually only visible under a microscope\./);
-assert.match(checked, /中文：通常只有在显微镜下才可见。/);
-assert.doesNotMatch(checked, /2\.1 Remarks|Incomplete text|Unverified wording|\\/);
+assert.match(checked, /第 2\.2 项显微裂纹通常只有在显微镜下才可见/);
+assert.doesNotMatch(checked, /Remarks|Incomplete text|\\/);
 assert.doesNotMatch(completed.answerText, /Remarks/);
 
 let languageAttempts = 0;
@@ -89,7 +87,7 @@ const switched = await hit("/search", {
 }));
 const switchedAnswer = (await switched.json()).answer;
 assert.equal(languageAttempts, 2);
-assert.match(switchedAnswer, /2\.2 Remarks: Usually only visible under a microscope\./);
+assert.doesNotMatch(switchedAnswer, /Remarks/);
 assert.match(switchedAnswer, /t ≥ 0\.5 mm/);
 assert.match(switchedAnswer, /h < 3 mm/);
 assert.doesNotMatch(switchedAnswer, /[\u3400-\u9fff]/);
@@ -120,7 +118,7 @@ assert.equal(translated.status, 200);
 const translatedResult = await translated.json();
 assert.equal(translations, 2);
 assert.equal(translatedResult.answerText, "2.2 显微裂纹在放大倍率 ≥ 50 倍时可见。示例上限 h ≤ 0.5 mm [1]。");
-assert.match(translatedResult.answer, /中文：通常只有在显微镜下才可见。/);
+assert.equal(translatedResult.answer, translatedResult.answerText);
 assert.equal(translatedResult.matches[0].id, detailRow.id);
 
 const stillTruncated = await hit("/search", query, searchEnv(({ max_completion_tokens: limit }) => ({
@@ -129,4 +127,27 @@ const stillTruncated = await hit("/search", query, searchEnv(({ max_completion_t
 assert.equal(stillTruncated.status, 503);
 assert.deepEqual(await stillTruncated.json(), { error: "Complete answer unavailable" });
 
-console.log("PASS: gated access, grounded prompt, verbatim remarks, readable symbols and complete answers only.");
+const reviewedId = "iso-5817-2023-weld-cracks";
+const reviewedRows = [
+  { item: "1.1", code: "100", name: "Surface crack", decision: "Not permitted." },
+  { item: "1.2", code: "104", name: "Crater crack", decision: "Not permitted." },
+  { item: "2.1", code: "100", name: "Internal crack", decision: "Not permitted.", remark: "Except microcracks and crater cracks." },
+  { item: "2.2", code: "1001", name: "Microcrack", decision: "Conditional.", remark: "Usually visible only under a microscope." }
+];
+const reviewedData = { lead: "Table 1 [1]", context: "Check the project criteria.", rows: reviewedRows };
+const reviewedRow = { ...detailRow, id: reviewedId, text_en: `Accepted source text\nAnswer rows: ${JSON.stringify(reviewedData)}` };
+const getReviewed = question => hit("/search", {
+  ...query, body: JSON.stringify({ query: question, answerLanguage: "en" })
+}, {
+  ...searchEnv(() => { throw new Error("Reviewed rows should not be rewritten by the model"); }),
+  DB: { prepare: () => ({ bind: () => ({ all: async () => ({ results: [reviewedRow] }) }) }) },
+  VECTOR_INDEX: { query: async () => ({ matches: [{ id: reviewedId, score: 0.8 }] }) }
+}).then(response => response.json());
+const overview = await getReviewed("What cracks are allowed by ISO 5817:2023?");
+assert.deepEqual(overview.reviewed.rows, reviewedRows);
+assert.equal(overview.matches[0].text.en, "Accepted source text");
+const focused = await getReviewed("Can microcracks be accepted?");
+assert.deepEqual(focused.reviewed.rows, [reviewedRows[3]]);
+assert.equal(focused.generated, false);
+
+console.log("PASS: gated access, grounded prompt, readable symbols, complete answers and reviewed crack criteria.");
