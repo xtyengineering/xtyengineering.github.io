@@ -149,5 +149,28 @@ assert.equal(overview.matches[0].text.en, "Accepted source text");
 const focused = await getReviewed("Can microcracks be accepted?");
 assert.deepEqual(focused.reviewed.rows, [reviewedRows[3]]);
 assert.equal(focused.generated, false);
+assert.match(focused.answer, /ISO 6520-1 code 1001, Table 1 item 2\.2/);
+
+const scopedEnv = {
+  ...env,
+  DB: { prepare: () => ({ bind: () => ({ all: async () => ({ results: [{ ...detailRow, id: "iso-5817-2023-scope-short-fatigue" }] }) }) }) },
+  AI: { run: async () => { throw new Error("An explicit scope mismatch does not need inference"); } }
+};
+const boundaryFor = (question, answerLanguage) => hit("/search", {
+  ...query, body: JSON.stringify({ query: question, answerLanguage })
+}, scopedEnv).then(response => response.json());
+
+const thin = await boundaryFor("按 ISO 5817:2023，板厚 t = 0.4 mm，表面裂纹能判 B 级吗？", "zh");
+assert.match(thin.answer, /0\.4 mm 小于 0\.5 mm，超出 ISO 5817:2023/);
+assert.equal(thin.reviewed, undefined);
+const thinEnglish = await boundaryFor("ISO 5817:2023 level B at plate thickness of 0,4 mm?", "en");
+assert.match(thinEnglish.answer, /0\.4 mm is below 0\.5 mm and outside the scope/);
+const olderEdition = await boundaryFor("What is the microcrack limit in ISO 5817:2014?", "en");
+assert.match(olderEdition.answer, /cannot verify the other edition/);
+assert.equal(olderEdition.generated, false);
+const crackSize = await getReviewed("What about a surface crack 0.4 mm long in a joint under ISO 5817:2023?");
+assert.equal(crackSize.reviewed.rows[0].item, "1.1");
+const threshold = await getReviewed("Can microcracks be accepted at plate thickness 0.5 mm under ISO 5817:2023?");
+assert.equal(threshold.reviewed.rows[0].item, "2.2");
 
 console.log("PASS: gated access, grounded prompt, readable symbols, complete answers and reviewed crack criteria.");

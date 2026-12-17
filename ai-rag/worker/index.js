@@ -49,7 +49,7 @@ export const buildMessages = (query, matches, answerLanguage = questionLanguage(
   return [
     {
       role: "system",
-      content: `You are a cautious welding knowledge-base assistant. Answer in ${language}, regardless of the question's language. ${languageRule} Use only the supplied evidence. Cite claims with [1], [2] or [3]. Do not invent requirements, parameters, standards or approvals. Preserve qualifiers such as "usually only", exclusions and conditional acceptance. State relevant limits on thickness and joint type. When citing ISO 5817 Table 1, identify its item number as "Table 1, item …" (or "表 1 第 … 项") and distinguish it from an ISO 6520-1 imperfection code. Give the conclusion and any supporting conditions or remarks together for each imperfection before moving to the next. Do not create a separate remarks section or treat a card's Scope as an official remark. Return plain text only: no Markdown, LaTeX, dollar-delimited math or backslash commands. Write formulas with Unicode symbols and /, for example: Arc energy = 60 × U × I / (1000 × v) kJ/mm.`
+      content: `You are a cautious welding knowledge-base assistant. Answer in ${language}, regardless of the question's language. ${languageRule} Use only the supplied evidence. Cite claims with [1], [2] or [3]. Do not invent requirements, parameters, standards or approvals. If evidence is for a different edition, state the mismatch and do not use that edition to answer the requested criteria. Preserve qualifiers such as "usually only", exclusions and conditional acceptance. State relevant limits on thickness and joint type. Give the final applicable limit first. If a limit has an absolute cap, apply it to the formula before giving the permitted value. When citing ISO 5817 Table 1, identify its item number as "Table 1, item …" (or "表 1 第 … 项") and distinguish it from an ISO 6520-1 imperfection code. Give the conclusion and any supporting conditions or remarks together for each imperfection before moving to the next. Do not create a separate remarks section or treat a card's Scope as an official remark. Return plain text only: no Markdown, LaTeX, dollar-delimited math or backslash commands. Write formulas with Unicode symbols and /, for example: Arc energy = 60 × U × I / (1000 × v) kJ/mm.`
     },
     { role: "user", content: `Question:\n${query}\n\nEvidence:\n${evidence}\n\nAnswer only in ${language}. ${languageRule}` }
   ];
@@ -77,15 +77,45 @@ const crackItems = [
   ["2.2", /显微裂[纹缝]|\bmicro[ -]?cracks?\b|\b(?:1001|2\.2)\b/i]
 ];
 
+const iso5817 = /\bISO\s*5817\b/i;
+const iso5817Edition = /\bISO\s*5817(?:\s*[:：-]\s*|\s+)(\d{4})\b/gi;
+
+const iso5817Boundary = (question, language) => {
+  const editions = [...question.matchAll(iso5817Edition)].map(([, edition]) => edition);
+  if (editions.some(edition => edition !== "2023")) {
+    return language === "zh"
+      ? "本知识库的 ISO 5817 资料覆盖 2023 版，无法核实你指定的其他版本。请按项目规定版本的原文判定。[1]"
+      : "This knowledge base covers ISO 5817:2023. It cannot verify the other edition you specified. Check the edition required by the project. [1]";
+  }
+  const thicknesses = [...question.matchAll(/(?:板厚|壁厚|材料厚度|母材厚度|\b(?:plate|wall|material)\s+thickness\b|\bt\s*[=＝])\s*(?:[=:：＝]|为|是|\bis\b|\bof\b)?\s*(\d+(?:[.,]\d+)?|[.,]\d+)\s*(?:mm\b|毫米)/gi)]
+    .map(([, value]) => Number(value.replace(",", ".")));
+  const distinct = new Set(thicknesses);
+  const [thickness] = distinct;
+  if (distinct.size !== 1 || thickness >= 0.5) return null;
+  return language === "zh"
+    ? `给出的厚度 ${thickness} mm 小于 0.5 mm，超出 ISO 5817:2023 第 1 条的适用范围。请查项目规定对该厚度适用的验收依据。[1]`
+    : `The stated thickness of ${thickness} mm is below 0.5 mm and outside the scope of ISO 5817:2023 Clause 1. Check the acceptance criteria specified for this thickness by the project. [1]`;
+};
+
+const boundaryResponse = async (env, text) => {
+  const matches = await getChunksByIds(env.DB, ["iso-5817-2023-scope-short-fatigue"]);
+  return { covered: true, generated: false, answer: text, matches };
+};
+
 const reviewedCrackAnswer = (question, matches, answerLanguage) => {
   const card = matches.find(match => match.id === "iso-5817-2023-weld-cracks" && isCovered([match]));
   const detail = card?.[answerRows][answerLanguage];
-  if (!detail || /5817\s*[:：-]\s*(?!2023)\d{4}|\b(?:AWS|ASME|API 1104)\b/i.test(question)) return null;
+  if (!detail || /\b(?:AWS|ASME|API 1104)\b/i.test(question)) return null;
   if (/气孔|缩孔|未熔合|成因|原因|机理|预防|修复|无损|预热|延迟|氢致|\b(?:porosity|cavity|causes?|prevent(?:ion)?|repair|preheat|hydrogen|fatigue|cold[- ]cracking|NDT)\b/i.test(question)) return null;
   const selected = crackItems.filter(([, pattern]) => pattern.test(question)).map(([item]) => item);
   if (!selected.length && !/裂[纹缝]|\bcrack(?:s|ing)?\b|ISO\s*6520-1.*\b100\b/i.test(question)) return null;
+  const boundary = iso5817Boundary(question, answerLanguage);
+  if (boundary) return { covered: true, generated: false, answer: boundary, matches: [card] };
   const rows = selected.length ? detail.rows.filter(row => selected.includes(row.item)) : detail.rows;
-  const answer = [detail.lead, ...rows.map(row => [row.name, row.decision, row.remark, row.note].filter(Boolean).join(" · ")), detail.context].join("\n\n");
+  const answer = [detail.lead, ...rows.map(row => {
+    const reference = answerLanguage === "zh" ? `ISO 6520-1 缺欠代码 ${row.code}，表 1 第 ${row.item} 项` : `ISO 6520-1 code ${row.code}, Table 1 item ${row.item}`;
+    return [`${row.name} (${reference})`, row.decision, row.remark, row.note].filter(Boolean).join(" · ");
+  }), detail.context].join("\n\n");
   return { covered: true, generated: false, answer, reviewed: { ...detail, rows }, matches: [card] };
 };
 
@@ -244,6 +274,8 @@ export default {
     if (answerLanguage !== "en" && answerLanguage !== "zh") {
       return json({ error: "Answer language must be en or zh" }, 400, origin);
     }
+    const boundary = iso5817.test(question) && iso5817Boundary(question, answerLanguage);
+    if (boundary) return json(await boundaryResponse(env, boundary), 200, origin);
 
     const embeddings = await env.AI.run(embeddingModel, { text: [question] });
     const queryVector = embeddings.data?.[0];
