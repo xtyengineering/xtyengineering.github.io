@@ -423,7 +423,7 @@ export default {
     if (typeof query !== "string" || query.trim().length < 2 || query.length > 300) {
       return json({ error: "Query must contain 2 to 300 characters" }, 400, origin);
     }
-    const question = query.trim();
+    const question = query.trim().replace(/未[融溶]合/g, "未熔合");
     const answerLanguage = requestedLanguage === undefined ? questionLanguage(question) : requestedLanguage;
     if (answerLanguage !== "en" && answerLanguage !== "zh") {
       return json({ error: "Answer language must be en or zh" }, 400, origin);
