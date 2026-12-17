@@ -122,7 +122,12 @@ const reviewedTableItems = [
   { item: "2.12", codes: ["401", "4011", "4012", "4013"], card: "lack-of-fusion", name: /(?:内部|侧壁|层间|根部)未熔合|\b(?:internal|sidewall|inter[ -]run|root) (?:lack of|incomplete) fusion\b|\black of (?:internal|sidewall|inter[ -]run|root) fusion\b/i },
   { item: "2.13", variant: "fillet", codes: ["4021"], card: "lack-of-penetration", name: /角焊缝|角焊接头|\bfillet[ -]weld(?:ed)?\b/i },
   { item: "2.13", variant: "partial", codes: ["402"], card: "lack-of-penetration", name: /部分(?:熔|焊)透|\bpartial[ -]penetration\b/i },
-  { item: "2.13", variant: "full", codes: ["402"], card: "lack-of-penetration", name: /(?:全(?:熔|焊)透).{0,16}(?:对接|T\s*[形型])|(?:对接|T\s*[形型]).{0,16}全(?:熔|焊)透|\bfull[ -]penetration\b.{0,22}\b(?:butt|T[ -]joint)\b/i }
+  { item: "2.13", variant: "full", codes: ["402"], card: "lack-of-penetration", name: /(?:全(?:熔|焊)透).{0,16}(?:对接|T\s*[形型])|(?:对接|T\s*[形型]).{0,16}全(?:熔|焊)透|\bfull[ -]penetration\b.{0,22}\b(?:butt|T[ -]joint)\b/i },
+  { item: "3.1", variant: "longitudinal", codes: ["507", "5071"], card: "linear-misalignment", name: /^(?=.*(?:错边|错口|\bmisalignment\b))(?=.*(?:纵缝|纵向|\blongitudinal\b))/is },
+  { item: "3.1", variant: "circumferential", codes: ["507", "5072"], card: "linear-misalignment", name: /^(?=.*(?:错边|错口|\bmisalignment\b))(?=.*(?:环缝|环向|\bcircumferential\b))/is },
+  { item: "3.2", codes: ["617"], card: "fillet-root-gap", name: /角焊缝.{0,20}(?:根部|装配|组对)间隙|(?:根部|装配|组对)间隙.{0,15}角焊缝|\bfillet.{0,24}(?:root|fit[ -]?up) gap|\broot gap.{0,24}fillet/i },
+  { item: "4.1", codes: [], card: "multiple-imperfections", name: /同一.{0,5}横截面.{0,20}(?:多重|缺欠|高度)|横截面.{0,12}(?:总高度|多重缺欠)|\bsame cross[ -]section\b.{0,28}(?:multiple|imperfections?)|\bmultiple imperfections.{0,22}same cross[ -]section\b/i },
+  { item: "4.2", codes: [], card: "multiple-imperfections", name: /纵向(?:投影|截面)?面积|纵向(?:的)?(?:投影|截面)面积|连接面积|\blongitudinal (?:projected|cross-sectional|evaluation) area\b|\bconnecting area\b/i }
 ];
 
 const tableOverviews = [
@@ -134,7 +139,10 @@ const tableOverviews = [
   [/(?:其他|其余)表面缺欠|\bother surface imperfections?\b/i, ["1.15", "1.19", "1.22", "1.23", "1.24"]],
   [/内部缩孔|\binternal (?:shrinkage )?cavit(?:y|ies)\b/i, ["2.7", "2.8"]],
   [/金属夹杂|\bmetallic inclusions?\b/i, ["2.10", "2.11"]],
-  [/夹杂|\binclusions?\b/i, ["2.9", "2.10", "2.11"]]
+  [/夹杂|\binclusions?\b/i, ["2.9", "2.10", "2.11"]],
+  [/接头几何|\bjoint geometry\b/i, ["3.1", "3.2"]],
+  [/错边|错口|\blinear misalignment\b/i, ["3.1"]],
+  [/多重缺欠|多重缺陷|缺欠.{0,5}合并|\bmultiple imperfections\b/i, ["4.1", "4.2"]]
 ];
 
 const iso5817 = /\bISO\s*5817\b/i;
@@ -162,10 +170,16 @@ const boundaryResponse = async (env, text) => {
   return { covered: true, generated: false, answer: text, matches };
 };
 
-const caseMeasurement = (question, label) => {
-  const values = [...question.matchAll(new RegExp(`(?:${label})\\s*(?:[=:：＝]|为|是|\\bis\\b|\\bof\\b)?\\s*(\\d+(?:[.,]\\d+)?)\\s*(?:mm\\b|毫米)`, "gi"))]
+const caseMeasurement = (question, label, unit = "mm\\b|毫米") => {
+  const values = [...question.matchAll(new RegExp(`(?:${label})\\s*(?:[=:：＝]|为|是|\\bis\\b|\\bof\\b)?\\s*(\\d+(?:[.,]\\d+)?)\\s*(?:${unit})`, "gi"))]
     .map(([, value]) => Number(value.replace(",", ".")));
   return new Set(values).size === 1 ? values[0] : null;
+};
+
+const thicknessLabel = "\\bt\\s*[=＝]|板厚|壁厚|\\b(?:plate|wall) thickness\\b";
+const thinnerThickness = question => {
+  const pair = question.match(/(?:板厚|壁厚|\bthickness(?:es)?\b)\s*(?:分别)?\s*(?:为|是|[:：=]|are|of)?\s*(\d+(?:[.,]\d+)?)\s*(?:mm|毫米)?\s*(?:和|与|及|、|and)\s*(?:(?:板厚|壁厚)\s*)?(\d+(?:[.,]\d+)?)\s*(?:mm\b|毫米)/i);
+  return pair ? Math.min(...pair.slice(1).map(value => Number(value.replace(",", ".")))) : caseMeasurement(question, thicknessLabel);
 };
 
 const specifiedQualityLevel = question => {
@@ -179,8 +193,11 @@ const geometricAssessment = (question, row, language) => {
   const level = specifiedQualityLevel(question);
   if (!level) return null;
   const ref = `[${row.citation}]`;
-  const t = caseMeasurement(question, "\\bt\\s*[=＝]|板厚|壁厚|\\b(?:plate|wall) thickness\\b");
+  const t = row.item === "3.1" ? thinnerThickness(question) : caseMeasurement(question, thicknessLabel);
   const { bands, metric, smooth } = row.geometry;
+  if (row.item === "3.1" && t !== null && t < 0.5) return zh
+    ? `较薄件 t = ${t} mm，小于 0.5 mm，超出本项适用范围。${ref}`
+    : `The thinner part has t = ${t} mm, below this item's 0.5 mm scope threshold. ${ref}`;
   if (bands.length > 1 && t === null) return zh ? `须先确认名义板厚或壁厚 t，才能选定限值。${ref}` : `Confirm nominal plate or wall thickness t before selecting the limit. ${ref}`;
   const rule = bands.find(band => band.maxT === undefined || t <= band.maxT).levels[level];
   if (row.item === "1.12" && row.variant === "butt" && /焊根|根部|\b(?:weld )?root\b/i.test(question)) return zh
@@ -209,10 +226,12 @@ const geometricAssessment = (question, row, language) => {
   const base = rule.base === "t" ? t : rule.base ? caseMeasurement(question, labels[rule.base]) : 0;
   if (base === null) return zh ? `还需提供计算基准 ${rule.base}，才能求出高度或深度上限。${ref}` : `Provide the reference dimension ${rule.base} to calculate the height or depth limit. ${ref}`;
   const limit = Number(Math.min(rule.coefficient * base + rule.add, rule.cap ?? Infinity).toFixed(8));
-  const h = caseMeasurement(question, "\\bh\\s*[=＝]|实测(?:高度|深度|差值)|咬边深度|凹陷深度|凸起高度|缺欠高度|焊脚(?:尺寸)?差|\\b(?:measured|undercut|concavity) (?:height|depth)\\b");
+  const h = caseMeasurement(question, "\\bh\\s*[=＝]|实测(?:高度|深度|差值|间隙)|咬边深度|凹陷深度|凸起高度|缺欠高度|焊脚(?:尺寸)?差|错边量|根部间隙|组对间隙|\\b(?:measured|undercut|concavity) (?:height|depth)\\b|\\b(?:root gap|misalignment)\\b");
   const result = zh ? `${level} 级的 h 上限为 ${limit} mm。${ref}` : `The level ${level} limit for h is ${limit} mm. ${ref}`;
   const eligibility = row.item === "1.16" ? (zh ? "仅适用于设计未规定不对称角焊缝的情况。" : "This applies where an asymmetric fillet weld has not been specified.")
-    : row.item === "1.20" ? (zh ? "该项不适用于已证明可获得更大熔深的焊接方法。" : "This item does not apply to processes with demonstrated greater penetration.") : "";
+    : row.item === "1.20" ? (zh ? "该项不适用于已证明可获得更大熔深的焊接方法。" : "This item does not apply to processes with demonstrated greater penetration.")
+    : row.item === "3.1" && t !== null ? (zh ? `计算基准取较薄件厚度 t = ${t} mm。` : `Use t = ${t} mm, the thickness of the thinner part.`)
+    : row.item === "3.2" && h !== null && h > limit ? (zh ? "原表仅说明某些情况下可相应增加焊喉补偿，不能仅凭当前尺寸确认可接受。" : "The table allows compensating by increasing throat thickness in certain cases. The stated dimensions alone do not establish that compensation is acceptable.") : "";
   const short = rule.short ? (zh ? "还须满足短缺欠条件。" : "The short-imperfection condition also applies.") : "";
   const transition = smooth ? (zh ? "还须满足平滑过渡要求。" : "A smooth transition is also required.") : "";
   const measurement = h === null ? "" : zh
@@ -268,6 +287,61 @@ const fusionPenetrationAssessment = (question, row, language) => {
   return [conclusion, calculation, `${zh ? "实测高度" : "Measured height"} h = ${h} mm.`].join("\n\n");
 };
 
+const multipleImperfectionAssessment = (question, row, language) => {
+  const zh = language === "zh";
+  const ref = `[${row.citation}]`;
+  if (/(?:单项|单个缺欠|单个缺陷).{0,15}(?:已超限|超出限值|不合格)|\b(?:one|an) individual imperfection.{0,24}(?:fails|exceeds)\b/i.test(question)) return zh
+    ? `单项已经超限，不能用第 ${row.item} 项的组合限值放行。第 5 条要求先满足每一项缺欠的单项判据。${ref}`
+    : `A failed individual imperfection cannot be accepted using item ${row.item}'s combined criterion. Clause 5 requires individual limits to be met first. ${ref}`;
+
+  const level = specifiedQualityLevel(question);
+  if (!level) return null;
+  const prerequisite = zh ? "此比较以每处缺欠已满足单项限值为前提。" : "This comparison assumes that each imperfection meets its individual limit.";
+  if (row.item === "4.1") {
+    const t = caseMeasurement(question, thicknessLabel);
+    if (t === null) return null;
+    if (t <= 3) return zh ? `板厚 t = ${t} mm，B、C、D 级均不允许第 4.1 项所述的组合。${ref}` : `At t = ${t} mm, no quality level permits the combination described in item 4.1. ${ref}`;
+    const height = caseMeasurement(question, "总高度|高度总和|Σ\\s*h|\\b(?:total|sum of) imperfection height\\b");
+    const a = caseMeasurement(question, "\\ba\\s*[=＝]|名义焊喉(?:厚度)?|\\bnominal (?:fillet )?throat(?: thickness)?\\b");
+    const fillet = /角焊缝|\bfillet[ -]weld\b/i.test(question);
+    const butt = /对接焊缝|\bbutt[ -]weld\b/i.test(question);
+    if (height === null || fillet === butt || (fillet && a === null)) return null;
+    const factor = { B: 0.2, C: 0.3, D: 0.4 }[level];
+    const limit = Number((factor * (fillet ? a : t)).toFixed(8));
+    const exceeds = height > limit;
+    return zh
+      ? `${level} 级总高度上限为 ${factor} × ${fillet ? "a" : "t"} = ${limit} mm；给出的 Σh = ${height} mm${exceeds ? "，超过上限" : "，在上限以内"}。${ref}\n\n${prerequisite}`
+      : `The level ${level} total-height limit is ${factor} × ${fillet ? "a" : "t"} = ${limit} mm. The stated Σh = ${height} mm ${exceeds ? "exceeds the limit" : "is within the limit"}. ${ref}\n\n${prerequisite}`;
+  }
+
+  const limit = { B: 4, C: 8, D: 16 }[level];
+  let percentage = caseMeasurement(question, "(?:合并后)?(?:缺欠)?面积(?:百分率|占比|率)|\\b(?:combined )?(?:imperfection )?area percentage\\b", "%|％");
+  let working = "";
+  if (percentage === null) {
+    if (/[hl][₃-₉3-9]|三[处个]|\bthree imperfections\b/i.test(question)) return null;
+    const [h1, h2, l1, l2, gap, lp, wp] = ["h[₁1]", "h[₂2]", "l[₁1]", "l[₂2]", "间距|\\b(?:gap|spacing)\\b|\\bD\\s*[=＝]", "l[_ ]?p", "w[_ ]?p"]
+      .map(label => caseMeasurement(question, label));
+    if ([h1, h2, l1, l2, gap, lp, wp].includes(null) || lp <= 0 || wp <= 0) return null;
+    const shorter = Math.min(l1, l2);
+    if (gap === shorter) return zh
+      ? `图示分别列出间距大于和小于较短缺欠长度的情形。给出的间距恰等于较短长度，请核对项目采用的判定依据。${ref}`
+      : `The sketches show spacing greater than and less than the shorter length. The stated spacing equals that length; confirm the project's applicable interpretation. ${ref}`;
+    const merge = gap < shorter;
+    const connecting = merge ? (h1 + h2) / 2 * gap : 0;
+    const total = h1 * l1 + h2 * l2 + connecting;
+    const area = lp * wp;
+    percentage = total / area * 100;
+    working = zh
+      ? `间距 ${gap} mm ${merge ? "小于" : "大于"}较短缺欠长度 ${shorter} mm${merge ? `，需计入连接面积 ${Number(connecting.toFixed(6))} mm²` : "，按情况 1 加总"}。计入的缺欠总面积为 ${Number(total.toFixed(6))} mm²，评定区域面积为 ${area} mm²。\n\n`
+      : `Spacing of ${gap} mm is ${merge ? "less" : "greater"} than the shorter length of ${shorter} mm${merge ? `, so include a connecting area of ${Number(connecting.toFixed(6))} mm²` : ", so use case 1"}. The summed imperfection area is ${Number(total.toFixed(6))} mm² and the evaluation area is ${area} mm².\n\n`;
+  }
+  const displayed = Number(percentage.toFixed(6));
+  const exceeds = percentage > limit;
+  return zh
+    ? `${working}第 4.2 项 ${level} 级的面积占比上限为 ${limit}%；${displayed}%${exceeds ? "超过上限" : "在上限以内"}。${ref}\n\n${prerequisite}`
+    : `${working}The item 4.2 level ${level} maximum is ${limit}%. The area percentage of ${displayed}% ${exceeds ? "exceeds the limit" : "is within the limit"}. ${ref}\n\n${prerequisite}`;
+};
+
 const reviewedTableAnswer = async (question, env, answerLanguage) => {
   if (/\b(?:AWS|ASME|API\s*1104|ISO\s*(?!5817\b|6520\b)\d{4,5})\b|裂纹|预防|原因|成因|维修|无损|\b(?:cracks?|causes?|prevent(?:ion)?|repair|NDT)\b/i.test(question)) return null;
   const { items, codes } = imperfectionReferences(question);
@@ -321,15 +395,18 @@ const reviewedTableAnswer = async (question, env, answerLanguage) => {
   const fusionOrPenetration = selected.some(entry => entry.card === "lack-of-fusion" || entry.card === "lack-of-penetration");
   const geometry = rows.some(row => row.geometry);
   const qualitative = selected.some(entry => entry.qualitative);
-  const assessment = qualitative ? null : hasDimensions && geometry
+  const multiple = selected.some(entry => entry.card === "multiple-imperfections");
+  const assessment = qualitative ? null : multiple
+    ? rows.length === 1 ? multipleImperfectionAssessment(question, rows[0], answerLanguage) : null
+    : hasDimensions && geometry
     ? rows.length === 1 && rows[0].geometry ? geometricAssessment(question, rows[0], answerLanguage) : null
     : hasDimensions && fusionOrPenetration
     ? rows.length === 1 ? fusionPenetrationAssessment(question, rows[0], answerLanguage) : null
     : hasDimensions ? await completeAnswer(env.AI, buildMessages(question, assessmentMatches, answerLanguage), answerLanguage).catch(() => null) : null;
   const answer = [assessment, lead, ...rows.map(row => [
-    `${row.name} (${row.code}, ${row.item}) [${row.citation}]`, row.decision, row.remark, row.note
+    `${row.name} (${row.code ? row.code + ", " : ""}${row.item}) [${row.citation}]`, row.decision, row.remark, row.note
   ].filter(Boolean).join("\n")), context].filter(Boolean).join("\n\n");
-  return { covered: true, generated: Boolean(assessment) && !fusionOrPenetration && !geometry, answer, reviewed: { lead, context, rows, assessment, forceTable: true }, matches };
+  return { covered: true, generated: Boolean(assessment) && !fusionOrPenetration && !geometry && !multiple, answer, reviewed: { lead, context, rows, assessment, forceTable: true }, matches };
 };
 
 const reviewedCrackAnswer = (question, matches, answerLanguage) => {

@@ -202,7 +202,15 @@ const poreCards = [
     { item: "1.12", variant: "fillet", geometry: { metric: "angle", bands: [{ levels: { B: { minimum: 110 } } }] } },
     { item: "1.16", geometry: { metric: "h", bands: [{ levels: { B: { base: "aA", coefficient: 0.15, add: 1.5, cap: null } } }] } }
   ]),
-  poreCard("surface-discontinuities", ["1.13", "1.15", "1.19", "1.22", "1.23", "1.24"])
+  poreCard("surface-discontinuities", ["1.13", "1.15", "1.19", "1.22", "1.23", "1.24"]),
+  poreCard("linear-misalignment", [
+    { item: "3.1", variant: "longitudinal", geometry: { metric: "h", bands: [{ levels: { B: { base: "t", coefficient: 0.1, add: 0, cap: 3 } } }] } },
+    { item: "3.1", variant: "circumferential", geometry: { metric: "h", bands: [{ levels: { B: { base: "t", coefficient: 0.5, add: 0, cap: 2 } } }] } }
+  ]),
+  poreCard("fillet-root-gap", [
+    { item: "3.2", geometry: { metric: "h", bands: [{ maxT: 3, levels: { B: { base: "aA", coefficient: 0.1, add: 0.2, cap: null } } }, { levels: { B: { base: "aA", coefficient: 0.1, add: 0.5, cap: 2 } } }] } }
+  ]),
+  poreCard("multiple-imperfections", [{ item: "4.1", code: null }, { item: "4.2", code: null }])
 ];
 const poreAsk = (question, answerLanguage) => hit("/search", {
   ...query, body: JSON.stringify({ query: question, answerLanguage })
@@ -282,5 +290,20 @@ assert.equal(sizedSpatter.reviewed.assessment, null);
 assert.equal(sizedSpatter.generated, false);
 const heatTint = await poreAsk("ISO 5817:2023 heat tint acceptance conditions", "en");
 assert.deepEqual(heatTint.reviewed.rows.map(row => row.item), ["1.24"]);
+const misalignment = await poreAsk("第3.1项 B级板材纵向焊缝错边，板厚分别为12 mm和8 mm，h=0.9 mm。", "zh");
+assert.equal(misalignment.reviewed.rows[0].variant, "longitudinal");
+assert.match(misalignment.reviewed.assessment, /0\.8 mm/);
+assert.match(misalignment.reviewed.assessment, /较薄件厚度 t = 8 mm/);
+const rootGap = await poreAsk("第3.2项，B级角焊缝根部间隙 h=1.2 mm，板厚 t=8 mm，实际焊喉 aA=6 mm。", "zh");
+assert.match(rootGap.reviewed.assessment, /1\.1 mm/);
+assert.match(rootGap.reviewed.assessment, /不能仅凭当前尺寸确认可接受/);
+const fourOne = await poreAsk("第 4.1 项 B级，对接焊缝板厚 t=8 mm，横截面缺欠总高度=1.7 mm。", "zh");
+assert.match(fourOne.reviewed.assessment, /1\.6 mm.*超过上限/);
+const fourTwo = await poreAsk("ISO 5817:2023 第 4.2 项 B级，h1=1 mm, l1=4 mm, h2=1.5 mm, l2=3 mm, D=1 mm, lp=20 mm, wp=10 mm。", "zh");
+assert.match(fourTwo.reviewed.assessment, /连接面积 1\.25 mm²/);
+assert.match(fourTwo.reviewed.assessment, /4\.875%超过上限/);
+assert.doesNotMatch(fourTwo.answer, /null/);
+const noAggregateRelease = await poreAsk("第4.2项，一个单项缺欠已超限，合并面积率为3%，B级可接受吗？", "zh");
+assert.match(noAggregateRelease.reviewed.assessment, /不能用第 4\.2 项的组合限值放行/);
 
 console.log("PASS: gated access, grounded prompt, readable symbols, complete answers and reviewed crack criteria.");
