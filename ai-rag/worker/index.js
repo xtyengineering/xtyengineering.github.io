@@ -82,13 +82,26 @@ const imperfectionReferences = question => ({
   codes: [...question.matchAll(/(?:\bcode\s+|代码\s*)(\d+)\b/gi)].map(([, code]) => code)
 });
 
-const porosityItems = [
+const reviewedTableItems = [
   { item: "1.3", codes: ["2017"], card: "surface-pores", name: /表面气孔|单个(?:焊缝)?根部气孔|\bsurface (?:pores?|porosity)\b|\b(?:a|single|individual) pore (?:at|on) the (?:weld )?root\b/i },
   { item: "1.4", codes: ["2025"], card: "crater-and-shrinkage-cavities", name: /端部(?:弧坑)?缩孔|收弧(?:处|端)?缩孔|\bend[ -]crater[ -]pipes?\b/i },
   { item: "1.18", codes: ["516"], card: "surface-pores", name: /根部气孔|海绵(?:状|样|一样)|\broot porosity\b|\bspongy (?:formation|pores?|porosity)\b/i },
   { item: "2.3", codes: ["2011", "2012"], card: "internal-porosity", name: /均布气孔|投影气孔|断面气孔|内部气孔(?!的类型)|\buniformly distributed porosity\b|\b(?:projected|cross-sectional) (?:gas pore|porosity)|\binternal (?:gas )?pores?\b/i },
   { item: "2.4", codes: ["2013"], card: "internal-porosity", name: /成簇气孔|团状气孔|气孔团|\b(?:clustered|localized) porosity\b|\bpore clusters?\b/i },
-  { item: "2.5", codes: ["2014"], card: "linear-porosity-inclusions", name: /链状气孔|线状气孔|\blinear porosity\b/i }
+  { item: "2.5", codes: ["2014"], card: "linear-porosity-inclusions", name: /链状气孔|线状气孔|\blinear porosity\b/i },
+  { item: "2.6", codes: ["2015", "2016"], card: "linear-porosity-inclusions", name: /长[形条]孔[穴洞]?|虫[孔洞]|\belongated cavit(?:y|ies)\b|\bworm[ -]?holes?\b/i },
+  { item: "2.7", codes: ["202"], card: "crater-and-shrinkage-cavities", name: /收缩孔[洞穴]|收缩空[洞穴]|凝固收缩.{0,8}(?:缩孔|孔洞)|\bshrinkage cavit(?:y|ies)\b/i },
+  { item: "2.8", codes: ["2024"], card: "crater-and-shrinkage-cavities", name: /内部(?:的)?弧坑缩孔|内部收弧缩孔|\binternal crater[ -]pipes?\b/i },
+  { item: "2.9", codes: ["300", "301", "302", "303"], card: "linear-porosity-inclusions", name: /固体夹杂|夹渣|焊剂夹杂|熔剂夹杂|氧化物夹杂|\b(?:solid|slag|flux|oxide) inclusions?\b|\bslag\b/i },
+  { item: "2.10", codes: ["304"], card: "linear-porosity-inclusions", name: /非铜(?:金属)?夹杂|铜以外的金属夹杂|其他金属夹杂|铜除外|\bnon[ -]?copper (?:metallic )?inclusions?\b|\bmetallic inclusions? other than copper\b/i },
+  { item: "2.11", codes: ["3042"], card: "linear-porosity-inclusions", name: /(?<!非)铜夹杂|\b(?<!non-)(?<!non )(?<!other than )copper inclusions?\b/i }
+];
+
+const tableOverviews = [
+  [/气孔|\b(?:porosity|(?:gas|weld) pores?)\b/i, ["1.3", "1.18", "2.3", "2.4", "2.5"]],
+  [/内部缩孔|\binternal (?:shrinkage )?cavit(?:y|ies)\b/i, ["2.7", "2.8"]],
+  [/金属夹杂|\bmetallic inclusions?\b/i, ["2.10", "2.11"]],
+  [/夹杂|\binclusions?\b/i, ["2.9", "2.10", "2.11"]]
 ];
 
 const iso5817 = /\bISO\s*5817\b/i;
@@ -116,18 +129,18 @@ const boundaryResponse = async (env, text) => {
   return { covered: true, generated: false, answer: text, matches };
 };
 
-const reviewedPorosityAnswer = async (question, env, answerLanguage) => {
-  if (/\b(?:AWS|ASME|API\s*1104|ISO\s*(?!5817\b|6520\b)\d{4,5})\b|裂纹|未熔合|夹渣|预防|原因|成因|维修|无损|\b(?:cracks?|lack of fusion|slag|causes?|prevent(?:ion)?|repair|NDT)\b/i.test(question)) return null;
+const reviewedTableAnswer = async (question, env, answerLanguage) => {
+  if (/\b(?:AWS|ASME|API\s*1104|ISO\s*(?!5817\b|6520\b)\d{4,5})\b|裂纹|未熔合|未焊透|预防|原因|成因|维修|无损|\b(?:cracks?|lack of fusion|lack of penetration|causes?|prevent(?:ion)?|repair|NDT)\b/i.test(question)) return null;
   const { items, codes } = imperfectionReferences(question);
-  const named = porosityItems.filter(entry => entry.name.test(question));
-  const referenced = porosityItems.filter(entry => items.includes(entry.item) || entry.codes.some(code => codes.includes(code)));
-  const general = /气孔|\b(?:porosity|(?:gas|weld) pores?)\b/i.test(question);
-  if (!named.length && !referenced.length && !general) return null;
+  const named = reviewedTableItems.filter(entry => entry.name.test(question));
+  const referenced = reviewedTableItems.filter(entry => items.includes(entry.item) || entry.codes.some(code => codes.includes(code)));
+  const overview = tableOverviews.find(([pattern]) => pattern.test(question))?.[1] ?? [];
   // A question about one pore at the root belongs to 1.3 unless it also describes a spongy formation.
   const singleAtRoot = /单个(?:焊缝)?根部气孔|\b(?:a|single|individual) pore (?:at|on) the (?:weld )?root\b/i.test(question);
   const selected = referenced.length ? referenced : named.length ? named.filter(entry =>
     entry.item !== "1.18" || !singleAtRoot || /海绵|\bspongy\b/i.test(question)
-  ) : porosityItems.filter(entry => entry.item !== "1.4");
+  ) : reviewedTableItems.filter(entry => overview.includes(entry.item));
+  if (!selected.length) return null;
   const boundary = iso5817Boundary(question, answerLanguage);
   if (boundary) return boundaryResponse(env, boundary);
   const ids = [...new Set(selected.map(entry => `iso-5817-2023-${entry.card}`))];
@@ -147,13 +160,13 @@ const reviewedPorosityAnswer = async (question, env, answerLanguage) => {
   const hasDimensions = /(?:\d|[.,]\d)\s*(?:mm\b|毫米|%)/i.test(question);
   const assessmentMatches = matches.map((match, index) => {
     const limits = rows.filter(row => row.citation === index + 1)
-      .map(row => [row.item, row.name, row.decision, row.remark].join("\n")).join("\n\n");
+      .map(row => [row.item, row.name, row.decision, row.remark, row.note].filter(Boolean).join("\n")).join("\n\n");
     return { ...match, text: { ...match.text, [answerLanguage]: `${match.text[answerLanguage]}\n\n${limits}` } };
   });
   const assessment = hasDimensions ? await completeAnswer(env.AI, buildMessages(question, assessmentMatches, answerLanguage), answerLanguage).catch(() => null) : null;
   const answer = [assessment, lead, ...rows.map(row => [
-    `${row.name} (${row.code}, ${row.item}) [${row.citation}]`, row.decision, row.remark
-  ].join("\n")), context].filter(Boolean).join("\n\n");
+    `${row.name} (${row.code}, ${row.item}) [${row.citation}]`, row.decision, row.remark, row.note
+  ].filter(Boolean).join("\n")), context].filter(Boolean).join("\n\n");
   return { covered: true, generated: Boolean(assessment), answer, reviewed: { lead, context, rows, assessment, forceTable: true }, matches };
 };
 
@@ -161,7 +174,7 @@ const reviewedCrackAnswer = (question, matches, answerLanguage) => {
   const card = matches.find(match => match.id === "iso-5817-2023-weld-cracks" && isCovered([match]));
   const detail = card?.[answerRows][answerLanguage];
   if (!detail || /\b(?:AWS|ASME|API 1104)\b/i.test(question)) return null;
-  if (/气孔|缩孔|未熔合|成因|原因|机理|预防|修复|无损|预热|延迟|氢致|\b(?:porosity|pores?|crater[ -]pipes?|cavit(?:y|ies)|causes?|prevent(?:ion)?|repair|preheat|hydrogen|fatigue|cold[- ]cracking|NDT)\b/i.test(question)) return null;
+  if (/气孔|缩孔|夹杂|虫孔|未熔合|成因|原因|机理|预防|修复|无损|预热|延迟|氢致|\b(?:porosity|pores?|crater[ -]pipes?|cavit(?:y|ies)|inclusions?|worm[ -]?holes?|causes?|prevent(?:ion)?|repair|preheat|hydrogen|fatigue|cold[- ]cracking|NDT)\b/i.test(question)) return null;
   const { items, codes } = imperfectionReferences(question);
   const specific = crackItems.filter(([item, , pattern]) => items.includes(item) || pattern.test(question));
   const selected = (specific.length ? specific : crackItems.filter(([, code]) => codes.includes(code))).map(([item]) => item);
@@ -334,8 +347,8 @@ export default {
     const boundary = iso5817.test(question) && iso5817Boundary(question, answerLanguage);
     if (boundary) return json(await boundaryResponse(env, boundary), 200, origin);
 
-    const porosity = await reviewedPorosityAnswer(question, env, answerLanguage);
-    if (porosity) return json(porosity, 200, origin);
+    const table = await reviewedTableAnswer(question, env, answerLanguage);
+    if (table) return json(table, 200, origin);
 
     const embeddings = await env.AI.run(embeddingModel, { text: [question] });
     const queryVector = embeddings.data?.[0];

@@ -186,7 +186,7 @@ const poreCard = (id, items) => ({
   text_en: `Card text\nAnswer rows: ${JSON.stringify({ rows: items.map(item => ({ item, name: `Pore ${item}`, decision: "Reviewed limit", remark: "Reviewed remark" })) })}`,
   text_zh: `知识卡\nAnswer rows: ${JSON.stringify({ rows: items.map(item => ({ item, name: `气孔 ${item}`, decision: "核对后的限值", remark: "核对后的备注" })) })}`
 });
-const poreCards = [poreCard("surface-pores", ["1.3", "1.18"]), poreCard("internal-porosity", ["2.3", "2.4"]), poreCard("linear-porosity-inclusions", ["2.5"]), poreCard("crater-and-shrinkage-cavities", ["1.4"])];
+const poreCards = [poreCard("surface-pores", ["1.3", "1.18"]), poreCard("internal-porosity", ["2.3", "2.4"]), poreCard("linear-porosity-inclusions", ["2.5", "2.6", "2.9", "2.10", "2.11"]), poreCard("crater-and-shrinkage-cavities", ["1.4", "2.7", "2.8"])];
 const poreAsk = (question, answerLanguage) => hit("/search", {
   ...query, body: JSON.stringify({ query: question, answerLanguage })
 }, {
@@ -207,5 +207,15 @@ assert.deepEqual(poreComparison.reviewed.rows.map(row => row.item), ["1.3", "1.1
 const craterAssessment = await poreAsk("End crater pipe with d = 2.1 mm: can it pass?", "en");
 assert.deepEqual(craterAssessment.reviewed.rows.map(row => row.item), ["1.4"]);
 assert.match(craterAssessment.reviewed.assessment, /case dimensions/);
+const internalCrater = await poreAsk("What is the D limit for an internal crater pipe?", "en");
+assert.deepEqual(internalCrater.reviewed.rows.map(row => row.item), ["2.8"]);
+const shrinkage = await poreAsk("内部缩孔怎么验收？", "zh");
+assert.deepEqual(shrinkage.reviewed.rows.map(row => row.item), ["2.7", "2.8"]);
+const inclusions = await poreAsk("夹杂缺欠有哪些验收限值？", "zh");
+assert.deepEqual(inclusions.reviewed.rows.map(row => row.item), ["2.9", "2.10", "2.11"]);
+const nonCopper = await poreAsk("What if a weld has non-copper inclusions?", "en");
+assert.deepEqual(nonCopper.reviewed.rows.map(row => row.item), ["2.10"]);
+const copper = await poreAsk("铜夹杂各级都允许吗？", "zh");
+assert.deepEqual(copper.reviewed.rows.map(row => row.item), ["2.11"]);
 
 console.log("PASS: gated access, grounded prompt, readable symbols, complete answers and reviewed crack criteria.");
