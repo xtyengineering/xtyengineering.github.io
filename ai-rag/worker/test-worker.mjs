@@ -183,10 +183,17 @@ assert.equal(measuredDepth.reviewed, undefined);
 
 const poreCard = (id, items) => ({
   ...detailRow, id: `iso-5817-2023-${id}`,
-  text_en: `Card text\nAnswer rows: ${JSON.stringify({ rows: items.map(item => ({ item, name: `Pore ${item}`, decision: "Reviewed limit", remark: "Reviewed remark" })) })}`,
-  text_zh: `知识卡\nAnswer rows: ${JSON.stringify({ rows: items.map(item => ({ item, name: `气孔 ${item}`, decision: "核对后的限值", remark: "核对后的备注" })) })}`
+  text_en: `Card text\nAnswer rows: ${JSON.stringify({ rows: items.map(entry => ({ ...(typeof entry === "string" ? { item: entry } : entry), name: "Reviewed imperfection", decision: "Reviewed limit", remark: "Reviewed remark" })) })}`,
+  text_zh: `知识卡\nAnswer rows: ${JSON.stringify({ rows: items.map(entry => ({ ...(typeof entry === "string" ? { item: entry } : entry), name: "已核对缺欠", decision: "核对后的限值", remark: "核对后的备注" })) })}`
 });
-const poreCards = [poreCard("surface-pores", ["1.3", "1.18"]), poreCard("internal-porosity", ["2.3", "2.4"]), poreCard("linear-porosity-inclusions", ["2.5", "2.6", "2.9", "2.10", "2.11"]), poreCard("crater-and-shrinkage-cavities", ["1.4", "2.7", "2.8"])];
+const poreCards = [
+  poreCard("surface-pores", ["1.3", "1.18"]),
+  poreCard("internal-porosity", ["2.3", "2.4"]),
+  poreCard("linear-porosity-inclusions", ["2.5", "2.6", "2.9", "2.10", "2.11"]),
+  poreCard("crater-and-shrinkage-cavities", ["1.4", "2.7", "2.8"]),
+  poreCard("lack-of-fusion", [{ item: "1.5", variant: "surface" }, { item: "1.5", variant: "micro" }, "2.12"]),
+  poreCard("lack-of-penetration", ["1.6", ...["fillet", "partial", "full"].map(variant => ({ item: "2.13", variant }))])
+];
 const poreAsk = (question, answerLanguage) => hit("/search", {
   ...query, body: JSON.stringify({ query: question, answerLanguage })
 }, {
@@ -217,5 +224,15 @@ const nonCopper = await poreAsk("What if a weld has non-copper inclusions?", "en
 assert.deepEqual(nonCopper.reviewed.rows.map(row => row.item), ["2.10"]);
 const copper = await poreAsk("铜夹杂各级都允许吗？", "zh");
 assert.deepEqual(copper.reviewed.rows.map(row => row.item), ["2.11"]);
+const fusionAndPenetration = await poreAsk("按 ISO 5817:2023，未熔合与未焊透怎么验收？", "zh");
+assert.deepEqual(fusionAndPenetration.reviewed.rows.map(row => row.item), ["1.5", "1.5", "1.6", "2.12", "2.13", "2.13", "2.13"]);
+const microFusion = await poreAsk("第 1.5 项显微未熔合，C 级允许吗？", "zh");
+assert.deepEqual(microFusion.reviewed.rows.map(row => row.variant), ["micro"]);
+const partialPenetration = await poreAsk("ISO 5817:2023 item 2.13: partial-penetration butt joint", "en");
+assert.deepEqual(partialPenetration.reviewed.rows.map(row => row.variant), ["partial"]);
+const filletRoot = await poreAsk("按 ISO 5817:2023 第 2.13 项，T 形角焊缝根部未焊透如何处理？", "zh");
+assert.deepEqual(filletRoot.reviewed.rows.map(row => row.variant), ["fillet"]);
+const rootCode = await poreAsk("ISO 6520-1 缺欠代码 4021", "zh");
+assert.deepEqual(rootCode.reviewed.rows.map(row => [row.item, row.variant]), [["1.6", undefined], ["2.13", "fillet"]]);
 
 console.log("PASS: gated access, grounded prompt, readable symbols, complete answers and reviewed crack criteria.");
