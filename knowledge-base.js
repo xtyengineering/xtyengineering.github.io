@@ -118,6 +118,33 @@
     </div>`;
   };
 
+  const renderReviewedAnswer = (detail, language, referenceCount) => {
+    const zh = language === "zh";
+    const format = value => formatAnswer(value, referenceCount);
+    const location = row => zh
+      ? `ISO 6520-1 缺欠代码 ${row.code} · 表 1 第 ${row.item} 项`
+      : `ISO 6520-1 code ${row.code} · Table 1, item ${row.item}`;
+    const decision = row => `<strong>${format(row.decision)}</strong>
+      ${row.remark ? `<p class="kb-row-note">${format(row.remark)}</p>` : ""}
+      ${row.note ? `<p class="kb-row-note">${format(row.note)}</p>` : ""}`;
+    const entries = detail.rows.length > 1
+      ? `<table class="kb-review-table" aria-label="${zh ? "裂纹判定对照" : "Weld crack acceptance comparison"}">
+          <thead><tr><th scope="col">${zh ? "缺欠与标准位置" : "Imperfection and reference"}</th>
+          <th scope="col">${zh ? "等级判定与备注" : "Acceptance and conditions"}</th></tr></thead>
+          <tbody>${detail.rows.map(row => `<tr><th scope="row">${format(row.name)}<small>${escapeHtml(location(row))}</small></th>
+            <td>${decision(row)}</td></tr>`).join("")}</tbody>
+        </table>`
+      : detail.rows.map(row => `<section class="kb-review-single"><h3>${format(row.name)}</h3>
+          <p class="kb-row-note">${escapeHtml(location(row))}</p>
+          <p class="kb-row-note">${format(row.decision)}</p>
+          ${row.remark ? `<p class="kb-row-note">${format(row.remark)}</p>` : ""}
+          ${row.note ? `<p class="kb-row-note">${format(row.note)}</p>` : ""}</section>`).join("");
+    return `<div class="kb-review" lang="${zh ? "zh-CN" : "en"}">
+      <p>${format(detail.lead)}</p>${entries}
+      <p class="kb-scope">${format(detail.context)}</p>
+    </div>`;
+  };
+
   const renderAnswer = (data, language) => {
     const matches = data.matches || [];
     const first = matches[0];
@@ -150,8 +177,9 @@
     const scope = matches[citationNumbers[0] - 1]?.scope || first.scope || {};
     result.innerHTML = `<article class="kb-answer">
       <h2>${bilingual("Answer", "回答")}</h2>
-      <p class="kb-answer-main" lang="${language === "zh" ? "zh-CN" : "en"}">${formatAnswer(data.answer, matches.length)}</p>
-      ${scope.en || scope.zh ? `<p class="kb-scope"><strong>${bilingual("When this applies: ", "适用条件：")}</strong>${bilingual(scope.en || scope.zh, scope.zh || scope.en)}</p>` : ""}
+      ${data.reviewed ? renderReviewedAnswer(data.reviewed, language, matches.length) : `
+        <p class="kb-answer-main" lang="${language === "zh" ? "zh-CN" : "en"}">${formatAnswer(data.answer, matches.length)}</p>
+        ${scope.en || scope.zh ? `<p class="kb-scope"><strong>${bilingual("When this applies: ", "适用条件：")}</strong>${bilingual(scope.en || scope.zh, scope.zh || scope.en)}</p>` : ""}`}
       <section class="kb-sources" aria-labelledby="kb-sources-title">
         <h3 id="kb-sources-title">${bilingual("References", "参考来源")}</h3>
         <ol>${references}</ol>
