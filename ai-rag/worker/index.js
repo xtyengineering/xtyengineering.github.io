@@ -91,7 +91,20 @@ const reviewedTableItems = [
   { item: "1.5", variant: "surface", codes: ["401"], card: "lack-of-fusion", name: /表面未熔合|\bsurface (?:lack of|incomplete) fusion\b/i },
   { item: "1.5", variant: "micro", codes: ["4014"], card: "lack-of-fusion", name: /显微未熔合|\bmicro[ -]?(?:lack of|incomplete) fusion\b/i },
   { item: "1.6", codes: ["4021"], card: "lack-of-penetration", name: /单面.{0,10}全(?:熔|焊)透|单面.{0,10}对接.{0,10}全(?:熔|焊)透|\bsingle[ -]sid(?:ed|e)\b.{0,35}\b(?:full[ -]penetration|butt)\b/i },
+  { item: "1.7", codes: ["5011", "5012"], card: "undercut-and-grooves", name: /咬边|\bundercut\b/i },
+  { item: "1.8", codes: ["5013"], card: "undercut-and-grooves", name: /收缩沟槽|\bshrinkage grooves?\b/i },
+  { item: "1.9", codes: ["502"], card: "weld-profile", name: /正面余高|对接焊缝余高|\bexcess weld metal\b|\bface reinforcement\b/i },
+  { item: "1.10", codes: ["503"], card: "weld-profile", name: /角焊缝.{0,6}(?:凸起|凸度)|过度凸起|\bexcessive convexity\b/i },
+  { item: "1.11", codes: ["504"], card: "weld-profile", name: /背面余高|焊根余高|过量熔透|过度熔透|\bexcessive (?:root )?penetration\b/i },
+  { item: "1.12", variant: "butt", codes: ["505"], card: "weld-profile", name: /对接.{0,12}焊趾|焊趾.{0,12}对接|\bbutt.{0,28}weld toe\b|\bweld toe.{0,28}\bbutt\b/i },
+  { item: "1.12", variant: "fillet", codes: ["505"], card: "weld-profile", name: /角焊缝.{0,12}焊趾|焊趾.{0,12}角焊缝|\bfillet.{0,28}weld toe\b|\bweld toe.{0,28}\bfillet\b/i },
+  { item: "1.13", codes: ["506"], card: "surface-discontinuities", name: /焊瘤|搭接缺欠|\boverlap imperfection\b|\bweld overlap\b|^overlap$/i },
+  { item: "1.14", codes: ["509", "511"], card: "root-concavity-sagging", name: /下坠|坡口未填满|未填满坡口|\bsagging\b|\bincompletely filled grooves?\b/i },
+  { item: "1.16", codes: ["512"], card: "weld-profile", name: /不等焊脚|焊脚.{0,6}(?:不对称|差值)|\bunequal (?:fillet )?(?:weld )?legs?\b|\bfillet (?:weld )?asymmetry\b/i },
+  { item: "1.17", codes: ["515"], card: "root-concavity-sagging", name: /根部凹陷|\broot concavity\b/i },
   { item: "1.18", codes: ["516"], card: "surface-pores", name: /根部气孔|海绵(?:状|样|一样)|\broot porosity\b|\bspongy (?:formation|pores?|porosity)\b/i },
+  { item: "1.20", codes: ["5213"], card: "weld-profile", name: /焊喉(?:厚度)?(?:不足|偏小|过薄)|\binsufficient throat thickness\b/i },
+  { item: "1.21", codes: ["5214"], card: "weld-profile", name: /焊喉(?:厚度)?(?:过大|过厚|偏大)|\bexcessive throat thickness\b/i },
   { item: "2.3", codes: ["2011", "2012"], card: "internal-porosity", name: /均布气孔|投影气孔|断面气孔|内部气孔(?!的类型)|\buniformly distributed porosity\b|\b(?:projected|cross-sectional) (?:gas pore|porosity)|\binternal (?:gas )?pores?\b/i },
   { item: "2.4", codes: ["2013"], card: "internal-porosity", name: /成簇气孔|团状气孔|气孔团|\b(?:clustered|localized) porosity\b|\bpore clusters?\b/i },
   { item: "2.5", codes: ["2014"], card: "linear-porosity-inclusions", name: /链状气孔|线状气孔|\blinear porosity\b/i },
@@ -109,6 +122,10 @@ const reviewedTableItems = [
 
 const tableOverviews = [
   [/气孔|\b(?:porosity|(?:gas|weld) pores?)\b/i, ["1.3", "1.18", "2.3", "2.4", "2.5"]],
+  [/焊缝余高|余高(?:限值|标准)|\bweld reinforcement\b/i, ["1.9", "1.10", "1.11"]],
+  [/焊趾角(?:度)?|\bweld toe angle\b/i, ["1.12"]],
+  [/焊喉(?:厚度)?(?:限值|尺寸|(?:怎么|如何)?验收)|\bthroat thickness (?:limits?|acceptance)\b/i, ["1.20", "1.21"]],
+  [/焊缝外形|焊缝外观尺寸|\bweld (?:profile|shape)\b/i, ["1.7", "1.8", "1.9", "1.10", "1.11", "1.12", "1.13", "1.14", "1.16", "1.17", "1.20", "1.21"]],
   [/内部缩孔|\binternal (?:shrinkage )?cavit(?:y|ies)\b/i, ["2.7", "2.8"]],
   [/金属夹杂|\bmetallic inclusions?\b/i, ["2.10", "2.11"]],
   [/夹杂|\binclusions?\b/i, ["2.9", "2.10", "2.11"]]
@@ -145,12 +162,63 @@ const caseMeasurement = (question, label) => {
   return new Set(values).size === 1 ? values[0] : null;
 };
 
-const fusionPenetrationAssessment = (question, row, language) => {
-  const zh = language === "zh";
+const specifiedQualityLevel = question => {
   const levels = [...question.matchAll(/(?:\b(?:quality\s+)?level\s*([BCD])\b|\b([BCD])\s*级)/gi)]
     .map(([, en, cn]) => (en ?? cn).toUpperCase());
-  if (new Set(levels).size !== 1) return null;
-  const [level] = levels;
+  return new Set(levels).size === 1 ? levels[0] : null;
+};
+
+const geometricAssessment = (question, row, language) => {
+  const zh = language === "zh";
+  const level = specifiedQualityLevel(question);
+  if (!level) return null;
+  const ref = `[${row.citation}]`;
+  const t = caseMeasurement(question, "\\bt\\s*[=＝]|板厚|壁厚|\\b(?:plate|wall) thickness\\b");
+  const { bands, metric, smooth } = row.geometry;
+  if (bands.length > 1 && t === null) return zh ? `须先确认名义板厚或壁厚 t，才能选定限值。${ref}` : `Confirm nominal plate or wall thickness t before selecting the limit. ${ref}`;
+  const rule = bands.find(band => band.maxT === undefined || t <= band.maxT).levels[level];
+  if (row.item === "1.12" && row.variant === "butt" && /焊根|根部|\b(?:weld )?root\b/i.test(question)) return zh
+    ? `第 1.12 项的对接焊缝焊趾角判据不适用于焊根。${ref}`
+    : `The butt-weld toe-angle criterion in item 1.12 does not apply to the root. ${ref}`;
+  if (row.item === "1.16" && /(?:设计|图纸)(?:已|明确|已明确)?规定(?:采用)?不对称角焊缝|\basymmetric fillet weld (?:is|was) specified\b/i.test(question)) return zh
+    ? `设计已规定不对称角焊缝，此情形不适用第 1.16 项。${ref}`
+    : `The design specifies an asymmetric fillet weld, so item 1.16 does not apply. ${ref}`;
+  if (row.item === "1.20" && /(?:已证明|已证实).{0,12}(?:更大|更深)熔深|\bdemonstrated greater penetration\b/i.test(question)) return zh
+    ? `已证明可获得更大熔深的焊接方法不适用第 1.20 项。${ref}`
+    : `Item 1.20 does not apply to a welding process with demonstrated greater penetration. ${ref}`;
+  if (rule.deny) return zh ? `表中 ${level} 级在此厚度档不允许该缺欠。${ref}` : `The table does not permit this imperfection at level ${level} in this thickness band. ${ref}`;
+  if (rule.allow) return null;
+  if (metric === "angle") {
+    const angles = [...question.matchAll(/(\d+(?:[.,]\d+)?)\s*(?:°|度|degrees?\b)/gi)].map(([, value]) => Number(value.replace(",", ".")));
+    const minimum = zh ? `${level} 级的最小焊趾角为 ${rule.minimum}°。${ref}` : `The level ${level} minimum toe angle is ${rule.minimum}°. ${ref}`;
+    if (angles.some(value => value < rule.minimum)) return `${minimum}\n\n${zh ? "给出的角度低于最小值。" : "A stated angle is below the minimum."}`;
+    const both = row.variant === "fillet" && angles.length < 2;
+    return `${minimum}\n\n${zh ? both ? "角焊缝两侧焊趾都须满足该最小角度。" : "按对应图示核查实测焊趾角。" : both ? "Check the toe angle on both sides of the fillet weld." : "Check the measurements against the applicable sketch."}`;
+  }
+  const labels = {
+    b: "\\bb\\s*[=＝]|余高宽度|焊缝宽度|熔透宽度|\\b(?:reinforcement|weld) width\\b",
+    a: "\\ba\\s*[=＝]|名义焊喉(?:厚度)?|\\bnominal (?:fillet )?throat(?: thickness)?\\b",
+    aA: "\\baA\\s*[=＝]|实际焊喉(?:厚度)?|\\bactual (?:fillet )?throat(?: thickness)?\\b"
+  };
+  const base = rule.base === "t" ? t : rule.base ? caseMeasurement(question, labels[rule.base]) : 0;
+  if (base === null) return zh ? `还需提供计算基准 ${rule.base}，才能求出高度或深度上限。${ref}` : `Provide the reference dimension ${rule.base} to calculate the height or depth limit. ${ref}`;
+  const limit = Number(Math.min(rule.coefficient * base + rule.add, rule.cap ?? Infinity).toFixed(8));
+  const h = caseMeasurement(question, "\\bh\\s*[=＝]|实测(?:高度|深度|差值)|咬边深度|凹陷深度|凸起高度|缺欠高度|焊脚(?:尺寸)?差|\\b(?:measured|undercut|concavity) (?:height|depth)\\b");
+  const result = zh ? `${level} 级的 h 上限为 ${limit} mm。${ref}` : `The level ${level} limit for h is ${limit} mm. ${ref}`;
+  const eligibility = row.item === "1.16" ? (zh ? "仅适用于设计未规定不对称角焊缝的情况。" : "This applies where an asymmetric fillet weld has not been specified.")
+    : row.item === "1.20" ? (zh ? "该项不适用于已证明可获得更大熔深的焊接方法。" : "This item does not apply to processes with demonstrated greater penetration.") : "";
+  const short = rule.short ? (zh ? "还须满足短缺欠条件。" : "The short-imperfection condition also applies.") : "";
+  const transition = smooth ? (zh ? "还须满足平滑过渡要求。" : "A smooth transition is also required.") : "";
+  const measurement = h === null ? "" : zh
+    ? `实测 h = ${h} mm，${h > limit ? "超过" : "在"}该尺寸上限${h > limit ? "。" : "以内。"}`
+    : `Measured h = ${h} mm ${h > limit ? "exceeds" : "is within"} this dimensional limit.`;
+  return [result, measurement, eligibility, short, transition].filter(Boolean).join("\n\n");
+};
+
+const fusionPenetrationAssessment = (question, row, language) => {
+  const zh = language === "zh";
+  const level = specifiedQualityLevel(question);
+  if (!level) return null;
   const ref = `[${row.citation}]`;
   const t = caseMeasurement(question, "\\bt\\s*[=＝]|板厚|壁厚|\\b(?:plate|wall) thickness\\b");
   const filletRow = row.item === "2.13" && row.variant === "fillet";
@@ -238,20 +306,23 @@ const reviewedTableAnswer = async (question, env, answerLanguage) => {
   const context = zh
     ? "t 为名义板厚或壁厚。先确认缺欠类型、接头和厚度，再按项目指定的质量等级判定。"
     : "t is nominal plate or wall thickness. Confirm the imperfection type, weld type and thickness, then apply the project-specified quality level.";
-  const hasDimensions = /(?:\d|[.,]\d)\s*(?:mm\b|毫米|%)/i.test(question);
+  const hasDimensions = /(?:\d|[.,]\d)\s*(?:mm\b|毫米|%|°|度|degrees?\b)/i.test(question);
   const assessmentMatches = matches.map((match, index) => {
     const limits = rows.filter(row => row.citation === index + 1)
       .map(row => [row.item, row.name, row.decision, row.remark, row.note].filter(Boolean).join("\n")).join("\n\n");
     return { ...match, text: { ...match.text, [answerLanguage]: `${match.text[answerLanguage]}\n\n${limits}` } };
   });
   const fusionOrPenetration = selected.some(entry => entry.card === "lack-of-fusion" || entry.card === "lack-of-penetration");
-  const assessment = hasDimensions && fusionOrPenetration
+  const geometry = rows.some(row => row.geometry);
+  const assessment = hasDimensions && geometry
+    ? rows.length === 1 && rows[0].geometry ? geometricAssessment(question, rows[0], answerLanguage) : null
+    : hasDimensions && fusionOrPenetration
     ? rows.length === 1 ? fusionPenetrationAssessment(question, rows[0], answerLanguage) : null
     : hasDimensions ? await completeAnswer(env.AI, buildMessages(question, assessmentMatches, answerLanguage), answerLanguage).catch(() => null) : null;
   const answer = [assessment, lead, ...rows.map(row => [
     `${row.name} (${row.code}, ${row.item}) [${row.citation}]`, row.decision, row.remark, row.note
   ].filter(Boolean).join("\n")), context].filter(Boolean).join("\n\n");
-  return { covered: true, generated: Boolean(assessment) && !fusionOrPenetration, answer, reviewed: { lead, context, rows, assessment, forceTable: true }, matches };
+  return { covered: true, generated: Boolean(assessment) && !fusionOrPenetration && !geometry, answer, reviewed: { lead, context, rows, assessment, forceTable: true }, matches };
 };
 
 const reviewedCrackAnswer = (question, matches, answerLanguage) => {

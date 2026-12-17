@@ -192,7 +192,16 @@ const poreCards = [
   poreCard("linear-porosity-inclusions", ["2.5", "2.6", "2.9", "2.10", "2.11"]),
   poreCard("crater-and-shrinkage-cavities", ["1.4", "2.7", "2.8"]),
   poreCard("lack-of-fusion", [{ item: "1.5", variant: "surface" }, { item: "1.5", variant: "micro" }, "2.12"]),
-  poreCard("lack-of-penetration", ["1.6", ...["fillet", "partial", "full"].map(variant => ({ item: "2.13", variant }))])
+  poreCard("lack-of-penetration", ["1.6", ...["fillet", "partial", "full"].map(variant => ({ item: "2.13", variant }))]),
+  poreCard("undercut-and-grooves", [
+    { item: "1.7", geometry: { metric: "h", smooth: true, bands: [{ maxT: 3, levels: { B: { deny: true } } }, { levels: { B: { base: "t", coefficient: 0.05, add: 0, cap: 0.5 } } }] } },
+    { item: "1.8", geometry: { metric: "h", smooth: true, bands: [{ maxT: 3, levels: { B: { deny: true } } }, { levels: { B: { base: "t", coefficient: 0.05, add: 0, cap: 0.5, short: true } } }] } }
+  ]),
+  poreCard("weld-profile", [
+    { item: "1.12", variant: "butt", geometry: { metric: "angle", bands: [{ levels: { B: { minimum: 150 } } }] } },
+    { item: "1.12", variant: "fillet", geometry: { metric: "angle", bands: [{ levels: { B: { minimum: 110 } } }] } },
+    { item: "1.16", geometry: { metric: "h", bands: [{ levels: { B: { base: "aA", coefficient: 0.15, add: 1.5, cap: null } } }] } }
+  ])
 ];
 const poreAsk = (question, answerLanguage) => hit("/search", {
   ...query, body: JSON.stringify({ query: question, answerLanguage })
@@ -248,5 +257,17 @@ const atBoundary = await poreAsk("按 ISO 5817:2023 第 2.13 项，T形角焊缝
 assert.match(atBoundary.reviewed.assessment, /t > 0\.5 mm.*不在该行范围内/);
 const actualThroatOnly = await poreAsk("ISO 5817:2023 item 2.12, level D, internal lack of fusion in a fillet weld with t=12 mm, actual throat aA=8 mm, h=2 mm. What is the limit?", "en");
 assert.match(actualThroatOnly.reviewed.assessment, /reference dimension before calculating/);
+const thinUndercut = await poreAsk("ISO 5817:2023 第 1.7 项，B 级咬边，板厚 t=3 mm，高度 h=0.1 mm，可以验收吗？", "zh");
+assert.match(thinUndercut.reviewed.assessment, /此厚度档不允许/);
+const groove = await poreAsk("ISO 5817:2023 第 1.8 项，收缩沟槽，B级，板厚 t=8 mm，h=0.35 mm。", "zh");
+assert.match(groove.reviewed.assessment, /0\.4 mm/);
+assert.match(groove.reviewed.assessment, /短缺欠/);
+const profileAngle = await poreAsk("ISO 5817:2023 第1.12项，B级角焊缝焊趾角 120° 和 108°，板厚 t=8 mm，合格吗？", "zh");
+assert.equal(profileAngle.reviewed.rows[0].variant, "fillet");
+assert.match(profileAngle.reviewed.assessment, /110°/);
+assert.match(profileAngle.reviewed.assessment, /低于最小值/);
+const unequalLegs = await poreAsk("ISO 5817:2023 第 1.16 项，B 级，板厚 t=8 mm，名义焊喉 a=4 mm，实际焊喉 aA=6 mm，焊脚差 h=2.3 mm。", "zh");
+assert.match(unequalLegs.reviewed.assessment, /2\.4 mm/);
+assert.match(unequalLegs.reviewed.assessment, /上限以内/);
 
 console.log("PASS: gated access, grounded prompt, readable symbols, complete answers and reviewed crack criteria.");
