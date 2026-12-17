@@ -124,14 +124,14 @@
     const location = row => zh
       ? `ISO 6520-1 缺欠代码 ${row.code} · 表 1 第 ${row.item} 项`
       : `ISO 6520-1 code ${row.code} · Table 1, item ${row.item}`;
-    const decision = row => `<strong>${format(row.decision)}</strong>
-      ${row.remark ? `<p class="kb-row-note">${format(row.remark)}</p>` : ""}
+    const decision = row => `<div class="kb-row-decision">${format(row.decision)}</div>
+      ${row.remark ? `<p class="kb-row-note">${detail.forceTable ? `<strong>${zh ? "表中备注" : "Table remark"}</strong> ` : ""}${format(row.remark)}</p>` : ""}
       ${row.note ? `<p class="kb-row-note">${format(row.note)}</p>` : ""}`;
-    const entries = detail.rows.length > 1
-      ? `<table class="kb-review-table" aria-label="${zh ? "裂纹判定对照" : "Weld crack acceptance comparison"}">
+    const entries = detail.forceTable || detail.rows.length > 1
+      ? `<table class="kb-review-table" aria-label="${zh ? "ISO 5817 缺欠验收对照" : "ISO 5817 imperfection acceptance"}">
           <thead><tr><th scope="col">${zh ? "缺欠与标准位置" : "Imperfection and reference"}</th>
           <th scope="col">${zh ? "等级判定与备注" : "Acceptance and conditions"}</th></tr></thead>
-          <tbody>${detail.rows.map(row => `<tr><th scope="row">${format(row.name)}<small>${escapeHtml(location(row))}</small></th>
+          <tbody>${detail.rows.map(row => `<tr><th scope="row">${format(row.name)}<small>${escapeHtml(location(row))}${row.citation ? ` ${format(`[${row.citation}]`)}` : ""}</small></th>
             <td>${decision(row)}</td></tr>`).join("")}</tbody>
         </table>`
       : detail.rows.map(row => `<section class="kb-review-single"><h3>${format(row.name)}</h3>
@@ -140,6 +140,7 @@
           ${row.remark ? `<p class="kb-row-note">${format(row.remark)}</p>` : ""}
           ${row.note ? `<p class="kb-row-note">${format(row.note)}</p>` : ""}</section>`).join("");
     return `<div class="kb-review" lang="${zh ? "zh-CN" : "en"}">
+      ${detail.assessment ? `<p class="kb-assessment">${format(detail.assessment)}</p>` : ""}
       <p>${format(detail.lead)}</p>${entries}
       <p class="kb-scope">${format(detail.context)}</p>
     </div>`;

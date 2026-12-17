@@ -181,4 +181,31 @@ assert.equal(craterPipe.reviewed, undefined);
 const measuredDepth = await getReviewed("Is a depth of 2.1 mm acceptable?", () => ({ response: "Identify the imperfection first [1]." }));
 assert.equal(measuredDepth.reviewed, undefined);
 
+const poreCard = (id, items) => ({
+  ...detailRow, id: `iso-5817-2023-${id}`,
+  text_en: `Card text\nAnswer rows: ${JSON.stringify({ rows: items.map(item => ({ item, name: `Pore ${item}`, decision: "Reviewed limit", remark: "Reviewed remark" })) })}`,
+  text_zh: `知识卡\nAnswer rows: ${JSON.stringify({ rows: items.map(item => ({ item, name: `气孔 ${item}`, decision: "核对后的限值", remark: "核对后的备注" })) })}`
+});
+const poreCards = [poreCard("surface-pores", ["1.3", "1.18"]), poreCard("internal-porosity", ["2.3", "2.4"]), poreCard("linear-porosity-inclusions", ["2.5"]), poreCard("crater-and-shrinkage-cavities", ["1.4"])];
+const poreAsk = (question, answerLanguage) => hit("/search", {
+  ...query, body: JSON.stringify({ query: question, answerLanguage })
+}, {
+  ...env,
+  DB: { prepare: () => ({ bind: (...ids) => ({ all: async () => ({ results: poreCards.filter(card => ids.includes(card.id)) }) }) }) },
+  AI: { run: async (_model, { messages: assessment }) => {
+    assert.match(assessment[1].content, /Reviewed remark/);
+    return { response: "Check the case dimensions against the reviewed limits [1]." };
+  } }
+}).then(response => response.json());
+const porosityOverview = await poreAsk("焊接缺陷气孔", "zh");
+assert.equal(porosityOverview.reviewed.forceTable, true);
+assert.deepEqual(porosityOverview.reviewed.rows.map(row => [row.item, row.citation]), [["1.3", 1], ["1.18", 1], ["2.3", 2], ["2.4", 2], ["2.5", 3]]);
+assert.equal(porosityOverview.reviewed.rows[0].remark, "核对后的备注");
+assert.equal(porosityOverview.generated, false);
+const poreComparison = await poreAsk("表面气孔和根部气孔有什么区别？", "zh");
+assert.deepEqual(poreComparison.reviewed.rows.map(row => row.item), ["1.3", "1.18"]);
+const craterAssessment = await poreAsk("End crater pipe with d = 2.1 mm: can it pass?", "en");
+assert.deepEqual(craterAssessment.reviewed.rows.map(row => row.item), ["1.4"]);
+assert.match(craterAssessment.reviewed.assessment, /case dimensions/);
+
 console.log("PASS: gated access, grounded prompt, readable symbols, complete answers and reviewed crack criteria.");
