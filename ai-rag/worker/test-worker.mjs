@@ -201,7 +201,8 @@ const poreCards = [
     { item: "1.12", variant: "butt", geometry: { metric: "angle", bands: [{ levels: { B: { minimum: 150 } } }] } },
     { item: "1.12", variant: "fillet", geometry: { metric: "angle", bands: [{ levels: { B: { minimum: 110 } } }] } },
     { item: "1.16", geometry: { metric: "h", bands: [{ levels: { B: { base: "aA", coefficient: 0.15, add: 1.5, cap: null } } }] } }
-  ])
+  ]),
+  poreCard("surface-discontinuities", ["1.13", "1.15", "1.19", "1.22", "1.23", "1.24"])
 ];
 const poreAsk = (question, answerLanguage) => hit("/search", {
   ...query, body: JSON.stringify({ query: question, answerLanguage })
@@ -269,5 +270,17 @@ assert.match(profileAngle.reviewed.assessment, /低于最小值/);
 const unequalLegs = await poreAsk("ISO 5817:2023 第 1.16 项，B 级，板厚 t=8 mm，名义焊喉 a=4 mm，实际焊喉 aA=6 mm，焊脚差 h=2.3 mm。", "zh");
 assert.match(unequalLegs.reviewed.assessment, /2\.4 mm/);
 assert.match(unequalLegs.reviewed.assessment, /上限以内/);
+const otherSurface = await poreAsk("按 ISO 5817:2023，其他表面缺欠怎么验收？", "zh");
+assert.deepEqual(otherSurface.reviewed.rows.map(row => row.item), ["1.15", "1.19", "1.22", "1.23", "1.24"]);
+const restart = await poreAsk("Can a poor restart at level D be accepted?", "en");
+assert.deepEqual(restart.reviewed.rows.map(row => row.item), ["1.19"]);
+const arc = await poreAsk("母材有误引弧痕迹，和焊缝再起弧缺欠如何区分？", "zh");
+assert.deepEqual(arc.reviewed.rows.map(row => row.item), ["1.19", "1.22"]);
+const sizedSpatter = await poreAsk("ISO 5817:2023 B 级有直径 0.3 mm 的飞溅，可以接受吗？", "zh");
+assert.deepEqual(sizedSpatter.reviewed.rows.map(row => row.item), ["1.23"]);
+assert.equal(sizedSpatter.reviewed.assessment, null);
+assert.equal(sizedSpatter.generated, false);
+const heatTint = await poreAsk("ISO 5817:2023 heat tint acceptance conditions", "en");
+assert.deepEqual(heatTint.reviewed.rows.map(row => row.item), ["1.24"]);
 
 console.log("PASS: gated access, grounded prompt, readable symbols, complete answers and reviewed crack criteria.");

@@ -100,11 +100,16 @@ const reviewedTableItems = [
   { item: "1.12", variant: "fillet", codes: ["505"], card: "weld-profile", name: /角焊缝.{0,12}焊趾|焊趾.{0,12}角焊缝|\bfillet.{0,28}weld toe\b|\bweld toe.{0,28}\bfillet\b/i },
   { item: "1.13", codes: ["506"], card: "surface-discontinuities", name: /焊瘤|搭接缺欠|\boverlap imperfection\b|\bweld overlap\b|^overlap$/i },
   { item: "1.14", codes: ["509", "511"], card: "root-concavity-sagging", name: /下坠|坡口未填满|未填满坡口|\bsagging\b|\bincompletely filled grooves?\b/i },
+  { item: "1.15", codes: ["510"], card: "surface-discontinuities", qualitative: true, name: /烧穿|\bburn[ -]?through\b/i },
   { item: "1.16", codes: ["512"], card: "weld-profile", name: /不等焊脚|焊脚.{0,6}(?:不对称|差值)|\bunequal (?:fillet )?(?:weld )?legs?\b|\bfillet (?:weld )?asymmetry\b/i },
   { item: "1.17", codes: ["515"], card: "root-concavity-sagging", name: /根部凹陷|\broot concavity\b/i },
   { item: "1.18", codes: ["516"], card: "surface-pores", name: /根部气孔|海绵(?:状|样|一样)|\broot porosity\b|\bspongy (?:formation|pores?|porosity)\b/i },
+  { item: "1.19", codes: ["517"], card: "surface-discontinuities", qualitative: true, name: /再起弧(?:缺欠|缺陷|不良|处|接头)?|重新起弧.{0,10}(?:缺欠|缺陷|不良|接头|验收)|起弧接头不良|\bpoor (?:weld )?restarts?\b|\brestart imperfections?\b/i },
   { item: "1.20", codes: ["5213"], card: "weld-profile", name: /焊喉(?:厚度)?(?:不足|偏小|过薄)|\binsufficient throat thickness\b/i },
   { item: "1.21", codes: ["5214"], card: "weld-profile", name: /焊喉(?:厚度)?(?:过大|过厚|偏大)|\bexcessive throat thickness\b/i },
+  { item: "1.22", codes: ["601"], card: "surface-discontinuities", qualitative: true, name: /电弧擦伤|引弧擦伤|电弧灼伤|误引弧|\bstray arcs?\b|\barc strikes?\b/i },
+  { item: "1.23", codes: ["602"], card: "surface-discontinuities", qualitative: true, name: /飞溅|\bspatter\b/i },
+  { item: "1.24", codes: ["610"], card: "surface-discontinuities", qualitative: true, name: /回火色|热变色|可见氧化膜|\btemper colou?rs?\b|\bvisible oxide films?\b|\bheat tint\b/i },
   { item: "2.3", codes: ["2011", "2012"], card: "internal-porosity", name: /均布气孔|投影气孔|断面气孔|内部气孔(?!的类型)|\buniformly distributed porosity\b|\b(?:projected|cross-sectional) (?:gas pore|porosity)|\binternal (?:gas )?pores?\b/i },
   { item: "2.4", codes: ["2013"], card: "internal-porosity", name: /成簇气孔|团状气孔|气孔团|\b(?:clustered|localized) porosity\b|\bpore clusters?\b/i },
   { item: "2.5", codes: ["2014"], card: "linear-porosity-inclusions", name: /链状气孔|线状气孔|\blinear porosity\b/i },
@@ -126,6 +131,7 @@ const tableOverviews = [
   [/焊趾角(?:度)?|\bweld toe angle\b/i, ["1.12"]],
   [/焊喉(?:厚度)?(?:限值|尺寸|(?:怎么|如何)?验收)|\bthroat thickness (?:limits?|acceptance)\b/i, ["1.20", "1.21"]],
   [/焊缝外形|焊缝外观尺寸|\bweld (?:profile|shape)\b/i, ["1.7", "1.8", "1.9", "1.10", "1.11", "1.12", "1.13", "1.14", "1.16", "1.17", "1.20", "1.21"]],
+  [/(?:其他|其余)表面缺欠|\bother surface imperfections?\b/i, ["1.15", "1.19", "1.22", "1.23", "1.24"]],
   [/内部缩孔|\binternal (?:shrinkage )?cavit(?:y|ies)\b/i, ["2.7", "2.8"]],
   [/金属夹杂|\bmetallic inclusions?\b/i, ["2.10", "2.11"]],
   [/夹杂|\binclusions?\b/i, ["2.9", "2.10", "2.11"]]
@@ -314,7 +320,8 @@ const reviewedTableAnswer = async (question, env, answerLanguage) => {
   });
   const fusionOrPenetration = selected.some(entry => entry.card === "lack-of-fusion" || entry.card === "lack-of-penetration");
   const geometry = rows.some(row => row.geometry);
-  const assessment = hasDimensions && geometry
+  const qualitative = selected.some(entry => entry.qualitative);
+  const assessment = qualitative ? null : hasDimensions && geometry
     ? rows.length === 1 && rows[0].geometry ? geometricAssessment(question, rows[0], answerLanguage) : null
     : hasDimensions && fusionOrPenetration
     ? rows.length === 1 ? fusionPenetrationAssessment(question, rows[0], answerLanguage) : null
