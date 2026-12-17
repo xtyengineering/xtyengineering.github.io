@@ -121,9 +121,11 @@
   const renderReviewedAnswer = (detail, language, referenceCount) => {
     const zh = language === "zh";
     const format = value => formatAnswer(value, referenceCount);
-    const location = row => zh
-      ? `ISO 6520-1 缺欠代码 ${row.code} · 表 1 第 ${row.item} 项`
-      : `ISO 6520-1 code ${row.code} · Table 1, item ${row.item}`;
+    const location = row => {
+      const item = zh ? `表 1 第 ${row.item} 项` : `Table 1, item ${row.item}`;
+      if (!row.code) return `${item} · ${zh ? "无 ISO 6520-1 缺欠代码" : "No ISO 6520-1 code"}`;
+      return `${zh ? "ISO 6520-1 缺欠代码" : "ISO 6520-1 code"} ${row.code} · ${item}`;
+    };
     const decision = row => `<div class="kb-row-decision">${format(row.decision)}</div>
       ${row.remark ? `<p class="kb-row-note">${detail.forceTable ? `<strong>${zh ? "表中备注" : "Table remark"}</strong> ` : ""}${format(row.remark)}</p>` : ""}
       ${row.note ? `<p class="kb-row-note">${format(row.note)}</p>` : ""}`;
