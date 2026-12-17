@@ -136,10 +136,10 @@ const reviewedRows = [
 ];
 const reviewedData = { lead: "Table 1 [1]", context: "Check the project criteria.", rows: reviewedRows };
 const reviewedRow = { ...detailRow, id: reviewedId, text_en: `Accepted source text\nAnswer rows: ${JSON.stringify(reviewedData)}` };
-const getReviewed = question => hit("/search", {
+const getReviewed = (question, generate = () => { throw new Error("Reviewed rows should not be rewritten by the model"); }) => hit("/search", {
   ...query, body: JSON.stringify({ query: question, answerLanguage: "en" })
 }, {
-  ...searchEnv(() => { throw new Error("Reviewed rows should not be rewritten by the model"); }),
+  ...searchEnv(generate),
   DB: { prepare: () => ({ bind: () => ({ all: async () => ({ results: [reviewedRow] }) }) }) },
   VECTOR_INDEX: { query: async () => ({ matches: [{ id: reviewedId, score: 0.8 }] }) }
 }).then(response => response.json());
@@ -172,5 +172,13 @@ const crackSize = await getReviewed("What about a surface crack 0.4 mm long in a
 assert.equal(crackSize.reviewed.rows[0].item, "1.1");
 const threshold = await getReviewed("Can microcracks be accepted at plate thickness 0.5 mm under ISO 5817:2023?");
 assert.equal(threshold.reviewed.rows[0].item, "2.2");
+const itemLookup = await getReviewed("What does ISO 5817:2023 Table 1, item 2.1 say?");
+assert.deepEqual(itemLookup.reviewed.rows, [reviewedRows[2]]);
+const codeLookup = await getReviewed("What does ISO 6520-1 code 100 refer to?");
+assert.deepEqual(codeLookup.reviewed.rows, [reviewedRows[0], reviewedRows[2]]);
+const craterPipe = await getReviewed("Is an end crater pipe with d = 2.1 mm acceptable?", () => ({ response: "Use the end crater pipe criteria [1]." }));
+assert.equal(craterPipe.reviewed, undefined);
+const measuredDepth = await getReviewed("Is a depth of 2.1 mm acceptable?", () => ({ response: "Identify the imperfection first [1]." }));
+assert.equal(measuredDepth.reviewed, undefined);
 
 console.log("PASS: gated access, grounded prompt, readable symbols, complete answers and reviewed crack criteria.");

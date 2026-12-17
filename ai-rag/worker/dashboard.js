@@ -71,10 +71,10 @@ const normalizeAnswer = answer => answer
   .trim();
 
 const crackItems = [
-  ["1.1", /表面裂[纹缝]|\bsurface cracks?\b|\b1\.1\b/i],
-  ["1.2", /(?:弧坑|收弧).{0,20}裂[纹缝]|\bcrater[ -]cracks?\b|\b(?:104|1\.2)\b/i],
-  ["2.1", /内部裂[纹缝]|\binternal cracks?\b|\b2\.1\b/i],
-  ["2.2", /显微裂[纹缝]|\bmicro[ -]?cracks?\b|\b(?:1001|2\.2)\b/i]
+  ["1.1", "100", /表面裂[纹缝]|\bsurface cracks?\b/i],
+  ["1.2", "104", /(?:弧坑|收弧).{0,20}裂[纹缝]|\bcrater[ -]cracks?\b/i],
+  ["2.1", "100", /内部裂[纹缝]|\binternal cracks?\b/i],
+  ["2.2", "1001", /显微裂[纹缝]|\bmicro[ -]?cracks?\b/i]
 ];
 
 const iso5817 = /\bISO\s*5817\b/i;
@@ -106,9 +106,13 @@ const reviewedCrackAnswer = (question, matches, answerLanguage) => {
   const card = matches.find(match => match.id === "iso-5817-2023-weld-cracks" && isCovered([match]));
   const detail = card?.[answerRows][answerLanguage];
   if (!detail || /\b(?:AWS|ASME|API 1104)\b/i.test(question)) return null;
-  if (/气孔|缩孔|未熔合|成因|原因|机理|预防|修复|无损|预热|延迟|氢致|\b(?:porosity|cavity|causes?|prevent(?:ion)?|repair|preheat|hydrogen|fatigue|cold[- ]cracking|NDT)\b/i.test(question)) return null;
-  const selected = crackItems.filter(([, pattern]) => pattern.test(question)).map(([item]) => item);
-  if (!selected.length && !/裂[纹缝]|\bcrack(?:s|ing)?\b|ISO\s*6520-1.*\b100\b/i.test(question)) return null;
+  if (/气孔|缩孔|未熔合|成因|原因|机理|预防|修复|无损|预热|延迟|氢致|\b(?:porosity|pores?|crater[ -]pipes?|cavit(?:y|ies)|causes?|prevent(?:ion)?|repair|preheat|hydrogen|fatigue|cold[- ]cracking|NDT)\b/i.test(question)) return null;
+  const itemNumbers = [...question.matchAll(/\b(?:item|row)\s+(\d+\.\d+)(?![\d.]|\s*mm\b)|第\s*(\d+\.\d+)\s*项/gi)]
+    .map(([, en, zh]) => en ?? zh);
+  const codes = [...question.matchAll(/(?:\bcode\s+|代码\s*)(\d+)\b/gi)].map(([, code]) => code);
+  const specific = crackItems.filter(([item, , pattern]) => itemNumbers.includes(item) || pattern.test(question));
+  const selected = (specific.length ? specific : crackItems.filter(([, code]) => codes.includes(code))).map(([item]) => item);
+  if (!selected.length && !/裂[纹缝]|\bcrack(?:s|ing)?\b/i.test(question)) return null;
   const boundary = iso5817Boundary(question, answerLanguage);
   if (boundary) return { covered: true, generated: false, answer: boundary, matches: [card] };
   const rows = selected.length ? detail.rows.filter(row => selected.includes(row.item)) : detail.rows;
