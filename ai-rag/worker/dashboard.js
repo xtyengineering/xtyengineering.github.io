@@ -139,6 +139,61 @@ const boundaryResponse = async (env, text) => {
   return { covered: true, generated: false, answer: text, matches };
 };
 
+const caseMeasurement = (question, label) => {
+  const values = [...question.matchAll(new RegExp(`(?:${label})\\s*(?:[=:：＝]|为|是|\\bis\\b|\\bof\\b)?\\s*(\\d+(?:[.,]\\d+)?)\\s*(?:mm\\b|毫米)`, "gi"))]
+    .map(([, value]) => Number(value.replace(",", ".")));
+  return new Set(values).size === 1 ? values[0] : null;
+};
+
+const fusionPenetrationAssessment = (question, row, language) => {
+  const zh = language === "zh";
+  const levels = [...question.matchAll(/(?:\b(?:quality\s+)?level\s*([BCD])\b|\b([BCD])\s*级)/gi)]
+    .map(([, en, cn]) => (en ?? cn).toUpperCase());
+  if (new Set(levels).size !== 1) return null;
+  const [level] = levels;
+  const ref = `[${row.citation}]`;
+  const t = caseMeasurement(question, "\\bt\\s*[=＝]|板厚|壁厚|\\b(?:plate|wall) thickness\\b");
+  const filletRow = row.item === "2.13" && row.variant === "fillet";
+  if (filletRow && t === 0.5) return zh
+    ? `不能按这一行判定。T 形角焊缝的这项判据适用于 t > 0.5 mm，你给出的 t = 0.5 mm 不在该行范围内。${ref}`
+    : `This row does not apply at t = 0.5 mm. The fillet-welded T-joint entry requires t > 0.5 mm. ${ref}`;
+  if (row.item === "1.5" || level === "B" || (level === "C" && row.variant !== "partial")) return null;
+
+  const h = caseMeasurement(question, "\\bh\\s*[=＝]|缺欠高度|\\b(?:imperfection|measured) height\\b");
+  const fillet = filletRow || /角焊缝|\bfillet[ -]weld/i.test(question);
+  const butt = /对接|\bbutt[ -]?(?:weld|joint)\b|\bbutt\b/i.test(question);
+  const partialT = row.variant === "partial" && /T\s*[形型]|\bT[ -]joint\b/i.test(question);
+  const a = caseMeasurement(question, "\\ba\\s*[=＝]|名义焊喉(?:厚度)?|\\bnominal (?:fillet )?throat(?: thickness)?\\b");
+  const s = caseMeasurement(question, "\\bs\\s*[=＝]|名义对接焊缝厚度|\\bnominal (?:butt[ -]?)?weld thickness\\b");
+  const i = caseMeasurement(question, "\\bi\\s*[=＝]|熔深|\\bpenetration (?:depth|dimension)\\b");
+  const thicknessBasis = row.item === "1.6" || row.variant === "full";
+  let basis;
+  if (thicknessBasis) basis = ["t", t];
+  else if (row.variant === "partial") basis = butt && !partialT ? ["s", s] : partialT && !butt ? ["i", i] : null;
+  else basis = fillet && !butt ? ["a", a] : butt && !fillet && !filletRow ? ["s", s] : null;
+  if (!basis || basis[1] === null) return zh
+    ? `需要确认对应的接头图示及其计算基准，才能给出高度上限。${ref}`
+    : `Confirm the applicable joint sketch and its reference dimension before calculating the height limit. ${ref}`;
+
+  const [symbol, size] = basis;
+  const factor = row.item === "2.12" ? 0.4 : level === "C" ? 0.1 : 0.2;
+  const cap = row.item === "2.12" ? 4 : level === "C" ? 1.5 : 2;
+  const limit = Number(Math.min(factor * size, cap).toFixed(8));
+  const calculation = zh
+    ? `${level} 级的高度上限为 min(${factor} × ${symbol}, ${cap} mm) = ${limit} mm。${ref}`
+    : `The level ${level} height limit is min(${factor} × ${symbol}, ${cap} mm) = ${limit} mm. ${ref}`;
+  if (t === null || h === null) return [calculation, zh
+    ? "还需核对名义板厚或壁厚、实测高度与短缺欠条件，才能判定。"
+    : "Confirm the nominal plate or wall thickness, measured height and short-imperfection condition before deciding."].join("\n\n");
+  const short = /(?:已知|已确认|已核实|属于|符合).{0,20}短缺欠|\b(?:it is|it qualifies as|confirmed as|classified as|verified as)\s+(?:a\s+)?short imperfection\b/i.test(question);
+  const notShort = /不(?:是|属于|符合).{0,15}短缺欠|\b(?:is not|isn't|not classified as)\s+(?:a\s+)?short imperfection\b/i.test(question);
+  const conclusion = h > limit || notShort
+    ? zh ? `不符合本项 ${level} 级要求。` : `The imperfection does not meet this item's level ${level} requirements.`
+    : short ? zh ? `按给出的尺寸和已确认的短缺欠条件，符合本项 ${level} 级限值。` : `On the stated dimensions and confirmed short-imperfection condition, it meets this item's level ${level} limit.`
+      : zh ? `实测高度符合上限，还需核对短缺欠条件。` : `The measured height meets the limit. The short-imperfection condition still needs to be checked.`;
+  return [conclusion, calculation, `${zh ? "实测高度" : "Measured height"} h = ${h} mm.`].join("\n\n");
+};
+
 const reviewedTableAnswer = async (question, env, answerLanguage) => {
   if (/\b(?:AWS|ASME|API\s*1104|ISO\s*(?!5817\b|6520\b)\d{4,5})\b|裂纹|预防|原因|成因|维修|无损|\b(?:cracks?|causes?|prevent(?:ion)?|repair|NDT)\b/i.test(question)) return null;
   const { items, codes } = imperfectionReferences(question);
@@ -189,11 +244,14 @@ const reviewedTableAnswer = async (question, env, answerLanguage) => {
       .map(row => [row.item, row.name, row.decision, row.remark, row.note].filter(Boolean).join("\n")).join("\n\n");
     return { ...match, text: { ...match.text, [answerLanguage]: `${match.text[answerLanguage]}\n\n${limits}` } };
   });
-  const assessment = hasDimensions ? await completeAnswer(env.AI, buildMessages(question, assessmentMatches, answerLanguage), answerLanguage).catch(() => null) : null;
+  const fusionOrPenetration = selected.some(entry => entry.card === "lack-of-fusion" || entry.card === "lack-of-penetration");
+  const assessment = hasDimensions && fusionOrPenetration
+    ? rows.length === 1 ? fusionPenetrationAssessment(question, rows[0], answerLanguage) : null
+    : hasDimensions ? await completeAnswer(env.AI, buildMessages(question, assessmentMatches, answerLanguage), answerLanguage).catch(() => null) : null;
   const answer = [assessment, lead, ...rows.map(row => [
     `${row.name} (${row.code}, ${row.item}) [${row.citation}]`, row.decision, row.remark, row.note
   ].filter(Boolean).join("\n")), context].filter(Boolean).join("\n\n");
-  return { covered: true, generated: Boolean(assessment), answer, reviewed: { lead, context, rows, assessment, forceTable: true }, matches };
+  return { covered: true, generated: Boolean(assessment) && !fusionOrPenetration, answer, reviewed: { lead, context, rows, assessment, forceTable: true }, matches };
 };
 
 const reviewedCrackAnswer = (question, matches, answerLanguage) => {

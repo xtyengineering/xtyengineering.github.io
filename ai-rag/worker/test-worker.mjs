@@ -234,5 +234,15 @@ const filletRoot = await poreAsk("按 ISO 5817:2023 第 2.13 项，T 形角焊�
 assert.deepEqual(filletRoot.reviewed.rows.map(row => row.variant), ["fillet"]);
 const rootCode = await poreAsk("ISO 6520-1 缺欠代码 4021", "zh");
 assert.deepEqual(rootCode.reviewed.rows.map(row => [row.item, row.variant]), [["1.6", undefined], ["2.13", "fillet"]]);
+const buttCase = await poreAsk("ISO 5817:2023 item 2.13, level C, partial-penetration butt joint. t = 10 mm, s = 8 mm, measured h = 0.7 mm and it is a short imperfection. Does it meet this item?", "en");
+assert.equal(buttCase.generated, false);
+assert.match(buttCase.reviewed.assessment, /it meets this item's level C limit/);
+assert.match(buttCase.reviewed.assessment, /0\.8 mm/);
+const withoutShort = await poreAsk("ISO 5817:2023 item 2.13, level C, partial-penetration butt joint, t = 10 mm, s = 8 mm and h = 0.7 mm. Acceptable?", "en");
+assert.match(withoutShort.reviewed.assessment, /short-imperfection condition still needs to be checked/);
+const atBoundary = await poreAsk("按 ISO 5817:2023 第 2.13 项，T形角焊缝，板厚 t = 0.5 mm，名义焊喉 a = 4 mm，根部未焊透 h = 0.2 mm 且属于短缺欠。D 级可以按这一行验收吗？", "zh");
+assert.match(atBoundary.reviewed.assessment, /t > 0\.5 mm.*不在该行范围内/);
+const actualThroatOnly = await poreAsk("ISO 5817:2023 item 2.12, level D, internal lack of fusion in a fillet weld with t=12 mm, actual throat aA=8 mm, h=2 mm. What is the limit?", "en");
+assert.match(actualThroatOnly.reviewed.assessment, /reference dimension before calculating/);
 
 console.log("PASS: gated access, grounded prompt, readable symbols, complete answers and reviewed crack criteria.");
