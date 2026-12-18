@@ -85,6 +85,7 @@ const imperfectionReferences = question => ({
 });
 
 const uncertainIdentification = /是不是|会不会是|算不算|到底是.{0,30}还是|是.{0,18}还是|\b(?:might this be|could (?:it|this) be|is this .{1,32} or)\b/i;
+const acceptanceQuestion = /验收|(?:能|可|可以|能不能|可不可以)收|可接受|允许吗|合格吗|超限|\b(?:accept(?:able|ance)?|within (?:the )?limit|allowed|permitted|pass)\b/i;
 
 const fusionQuestion = /未熔合|\b(?:lack of|incomplete) fusion\b/i;
 const penetrationQuestion = /未焊透|\b(?:lack of|incomplete) (?:root )?penetration\b/i;
@@ -532,6 +533,13 @@ const defectMeasurements = (question, measurements, rows) => {
   return additions.length ? `${question}\n${additions.join("; ")}` : question;
 };
 
+const defectClarification = language => {
+  const answer = language === "zh"
+    ? "目前的描述还不足以定位到一个确定的缺欠条目。可以补充这是焊缝表面、焊根还是内部的情况，缺欠呈什么形状，以及你是目视还是用其他方法发现的。"
+    : "The description is not enough to identify a table item. Describe where it is (weld face, root or inside the weld), its shape, and whether it was found visually or by another inspection method.";
+  return { covered: true, generated: false, answer, matches: [] };
+};
+
 const semanticDefectAnswer = async (question, env, language, matches) => {
   if (/\b(?:AWS|ASME|API\s*1104|ISO\s*(?!5817\b|6520\b)\d{4,5})\b/i.test(question)) return null;
   const candidates = matches.flatMap(match => {
@@ -545,28 +553,25 @@ const semanticDefectAnswer = async (question, env, language, matches) => {
     });
   });
   if (!candidates.length) return null;
+  const firstIsDefect = candidates[0].match === matches[0];
+  const resolveUnclear = firstIsDefect && acceptanceQuestion.test(question);
+  const fallback = () => resolveUnclear ? defectClarification(language) : null;
   const catalog = candidates.map(({ row, search }, index) => `${index + 1}. ${row.item} ${search}`).join("\n");
   const messages = [
-    { role: "system", content: `Map a welding question to supplied ISO 5817 Table 1 imperfection candidates. All observations must come from the user's words. Return JSON only: {"intent":"match|clarify|other","rows":[1],"measurements":{"t":"exact quote"}}. Use match for questions about identifying, comparing or accepting well-described imperfections. Return only relevant candidate numbers, at most three. Do not infer an inspection result, post-weld treatment, or an imperfection from thickness or a request for acceptance alone. Use clarify for a plausible inspection or acceptance question that lacks distinguishing details, or when the likely imperfection is missing from the catalog. Use other for causes, repairs, inspection methods, or unrelated topics. Do not use an adjacent flaw as a substitute. If useful for a single matched flaw, return exact, unaltered continuous excerpts from the question for explicitly stated measurements. Allowed meanings are t for nominal plate or wall thickness, tPair for two stated plate thicknesses, h for the depth, high-low, gap or other specified measured imperfection dimension, aA for actual throat thickness, a for nominal throat thickness, b for reinforcement width, s for nominal butt weld thickness, and i for penetration. Use only explicit mm measurements. Omit uncertain or missing values. Never copy measurements or claims from this catalog.` },
+    { role: "system", content: `Map a welding question to supplied ISO 5817 Table 1 imperfection candidates. All observations must come from the user's words. Return JSON only: {"intent":"match|clarify|other","rows":[1],"measurements":{"t":"exact quote"}}. Use match for questions about identifying, comparing or accepting well-described imperfections. Return only relevant candidate numbers, at most three. Do not infer an inspection result, post-weld treatment, or an imperfection from thickness or a request for acceptance alone. Use clarify for a plausible acceptance question with only a vague mark, line, spot or appearance and no distinguishing shape or position, or when the likely imperfection is missing from the catalog. Use other for causes, repairs, inspection methods, or unrelated topics. Do not use an adjacent flaw as a substitute. If useful for a single matched flaw, return exact, unaltered continuous excerpts from the question for explicitly stated measurements. Allowed meanings are t for nominal plate or wall thickness, tPair for two stated plate thicknesses, h for the depth, high-low, gap or other specified measured imperfection dimension, aA for actual throat thickness, a for nominal throat thickness, b for reinforcement width, s for nominal butt weld thickness, and i for penetration. Use only explicit mm measurements. Omit uncertain or missing values. Never copy measurements or claims from this catalog.` },
     { role: "user", content: `Question: ${question}\n\nCandidates:\n${catalog}` }
   ];
   const completion = await env.AI.run(generationModel, {
     messages, max_completion_tokens: 480, temperature: 0, chat_template_kwargs: { enable_thinking: false }
-  });
-  const choice = completion.choices?.[0];
-  const raw = completion.response || choice?.message?.content;
-  if (typeof raw !== "string" || choice?.finish_reason === "length") return null;
+  }).catch(() => null);
+  const choice = completion?.choices?.[0];
+  const raw = completion?.response || choice?.message?.content;
+  if (typeof raw !== "string" || choice?.finish_reason === "length") return fallback();
   let selection;
-  try { selection = JSON.parse(raw.trim().replace(/^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$/gi, "")); } catch { return null; }
-  const zh = language === "zh";
-  if (selection?.intent === "clarify") {
-    const answer = zh
-      ? "目前的描述还不足以定位到一个确定的缺欠条目。可以补充这是焊缝表面、焊根还是内部的情况，缺欠呈什么形状，以及你是目视还是用其他方法发现的。"
-      : "The description is not enough to identify a table item. Describe where it is (weld face, root or inside the weld), its shape, and whether it was found visually or by another inspection method.";
-    return { covered: true, generated: true, answer, matches: [] };
-  }
+  try { selection = JSON.parse(raw.trim().replace(/^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$/gi, "")); } catch { return fallback(); }
+  if (selection?.intent === "clarify") return defectClarification(language);
   if (selection?.intent !== "match" || !Array.isArray(selection.rows) || !selection.rows.length ||
-      selection.rows.length > 3 || !selection.rows.every(id => Number.isInteger(id) && candidates[id - 1])) return null;
+      selection.rows.length > 3 || !selection.rows.every(id => Number.isInteger(id) && candidates[id - 1])) return fallback();
   const chosen = [...new Set(selection.rows)].map(id => candidates[id - 1]);
   const sources = [...new Set(chosen.map(entry => entry.match))];
   const rows = chosen.map(entry => ({ ...entry.row, citation: sources.indexOf(entry.match) + 1 }));

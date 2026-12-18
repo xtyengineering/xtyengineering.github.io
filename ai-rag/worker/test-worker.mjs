@@ -70,6 +70,10 @@ assert.doesNotMatch(inventedMeasurement.reviewed.assessment, /实测|0\.2 mm/);
 const ambiguousDefect = await semanticAsk("焊道附近有一个异常，能不能收？", { intent: "clarify", rows: [] });
 assert.deepEqual(ambiguousDefect.matches, []);
 assert.match(ambiguousDefect.answer, /请|可以补充/);
+const unclearAssessment = await semanticAsk("焊缝外观不太对，旁边有一道印子，可以收吗？", { intent: "other", rows: [] });
+assert.deepEqual(unclearAssessment.matches, []);
+assert.match(unclearAssessment.answer, /补充.*形状/);
+assert.equal(unclearAssessment.reviewed, undefined);
 assert.equal((await semanticAsk("怎么给电脑换硬盘？", {}, 0.43)).covered, false);
 
 assert.equal((await hit("/health")).status, 401);
