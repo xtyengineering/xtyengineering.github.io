@@ -152,12 +152,12 @@
   const renderAnswer = (data, language) => {
     const matches = data.matches || [];
     const first = matches[0];
-    if (!data.covered || !first || !data.answer?.trim()) {
+    if (!data.covered || !data.answer?.trim()) {
       showStatus(
         "There is not enough material to answer this question yet.",
         "现有资料不足以回答这个问题。",
-        "Try a more specific question, or add the steel grade, plate thickness or applicable standard and edition.",
-        "可以把问题问得更具体，或补充钢级、板厚以及适用规范和版本。"
+        "Describe what you observed and where it appeared. For an acceptance check, include the applicable quality level and measurements.",
+        "可以说说你看到了什么、出现在什么位置。若要判断是否超限，可以提供适用等级和实测值。"
       );
       return;
     }
@@ -178,16 +178,16 @@
         ${detail ? `<span class="kb-source-detail">${escapeHtml(detail)}</span>` : ""}
       </li>`;
     }).join("");
-    const scope = matches[citationNumbers[0] - 1]?.scope || first.scope || {};
+    const scope = matches[citationNumbers[0] - 1]?.scope || first?.scope || {};
     result.innerHTML = `<article class="kb-answer">
       <h2>${bilingual("Answer", "回答")}</h2>
       ${data.reviewed ? renderReviewedAnswer(data.reviewed, language, matches.length) : `
         <p class="kb-answer-main" lang="${language === "zh" ? "zh-CN" : "en"}">${formatAnswer(data.answer, matches.length)}</p>
         ${scope.en || scope.zh ? `<p class="kb-scope"><strong>${bilingual("When this applies: ", "适用条件：")}</strong>${bilingual(scope.en || scope.zh, scope.zh || scope.en)}</p>` : ""}`}
-      <section class="kb-sources" aria-labelledby="kb-sources-title">
+      ${references ? `<section class="kb-sources" aria-labelledby="kb-sources-title">
         <h3 id="kb-sources-title">${bilingual("References", "参考来源")}</h3>
         <ol>${references}</ol>
-      </section>
+      </section>` : ""}
     </article>`;
   };
 

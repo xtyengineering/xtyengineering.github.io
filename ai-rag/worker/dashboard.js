@@ -14,14 +14,16 @@ const readAnswerRows = text => {
   try { return JSON.parse(metadata[1]); } catch { return null; }
 };
 
-const embeddingText = chunk => [
-  chunk.title.zh,
-  chunk.title.en,
-  chunk.text.zh,
-  chunk.text.en,
-  chunk.scope.zh,
-  chunk.scope.en
-].join("\n");
+export const embeddingText = chunk => {
+  const detail = chunk[answerRows] ?? chunk.answer;
+  const descriptions = ["zh", "en"].flatMap(language =>
+    (detail?.[language]?.rows ?? []).filter(row => row.searchHint).map(row => `${row.name}: ${row.searchHint}`)
+  );
+  return [
+    chunk.title.zh, chunk.title.en,
+    ...(descriptions.length ? descriptions : [chunk.text.zh, chunk.text.en, chunk.scope.zh, chunk.scope.en])
+  ].join("\n");
+};
 
 const rowToChunk = row => ({
   id: row.id,
@@ -81,6 +83,8 @@ const imperfectionReferences = question => ({
   items: [...question.matchAll(/\b(?:item|row)\s+(\d+\.\d+)(?![\d.]|\s*mm\b)|第\s*(\d+\.\d+)\s*项/gi)].map(([, en, zh]) => en ?? zh),
   codes: [...question.matchAll(/(?:\bcode\s+|代码\s*)(\d+)\b/gi)].map(([, code]) => code)
 });
+
+const uncertainIdentification = /是不是|会不会是|算不算|到底是.{0,30}还是|是.{0,18}还是|\b(?:might this be|could (?:it|this) be|is this .{1,32} or)\b/i;
 
 const fusionQuestion = /未熔合|\b(?:lack of|incomplete) fusion\b/i;
 const penetrationQuestion = /未焊透|\b(?:lack of|incomplete) (?:root )?penetration\b/i;
@@ -463,9 +467,15 @@ const reviewedTableAnswer = async (question, env, answerLanguage) => {
     return row && { ...row, citation: source + 1 };
   });
   if (!rows.every(Boolean)) return null;
+  return formatDefectAnswer(question, env, answerLanguage, matches, rows, selected);
+};
 
+const formatDefectAnswer = async (question, env, answerLanguage, matches, rows, selected, semantic = false) => {
   const zh = answerLanguage === "zh";
-  const lead = zh ? "ISO 5817:2023 表 1 的相关缺欠与验收条件如下。" : "Relevant imperfections and acceptance criteria from ISO 5817:2023 Table 1.";
+  const lead = semantic
+    ? zh ? "按你的描述，建议先核对下列缺欠。表中的限值以确认缺欠类型和适用条件为前提。"
+      : "Your description points to the imperfection below. Confirm its type and applicability before using the limits."
+    : zh ? "ISO 5817:2023 表 1 的相关缺欠与验收条件如下。" : "Relevant imperfections and acceptance criteria from ISO 5817:2023 Table 1.";
   const context = zh
     ? "t 为名义板厚或壁厚。先确认缺欠类型、接头和厚度，再按项目指定的质量等级判定。"
     : "t is nominal plate or wall thickness. Confirm the imperfection type, weld type and thickness, then apply the project-specified quality level.";
@@ -485,11 +495,88 @@ const reviewedTableAnswer = async (question, env, answerLanguage) => {
     ? rows.length === 1 && rows[0].geometry ? geometricAssessment(question, rows[0], answerLanguage) : null
     : hasDimensions && fusionOrPenetration
     ? rows.length === 1 ? fusionPenetrationAssessment(question, rows[0], answerLanguage) : null
-    : hasDimensions ? await completeAnswer(env.AI, buildMessages(question, assessmentMatches, answerLanguage), answerLanguage).catch(() => null) : null;
-  const answer = [assessment, lead, ...rows.map(row => [
+    : hasDimensions && !semantic ? await completeAnswer(env.AI, buildMessages(question, assessmentMatches, answerLanguage), answerLanguage).catch(() => null) : null;
+  const conditionalAssessment = semantic && assessment
+    ? `${zh ? "如果现场确认是表中所列缺欠，按你给出的尺寸：" : "If inspection confirms the imperfection below, using the stated measurements:"}\n\n${assessment}`
+    : assessment;
+  const answer = [conditionalAssessment, lead, ...rows.map(row => [
     `${row.name} (${row.code ? row.code + ", " : ""}${row.item}) [${row.citation}]`, row.decision, row.remark, row.note
   ].filter(Boolean).join("\n")), context].filter(Boolean).join("\n\n");
-  return { covered: true, generated: Boolean(assessment) && !fusionOrPenetration && !geometry && !multiple, answer, reviewed: { lead, context, rows, assessment, forceTable: true }, matches };
+  return { covered: true, generated: Boolean(assessment) && !fusionOrPenetration && !geometry && !multiple, answer, reviewed: { lead, context, rows, assessment: conditionalAssessment, forceTable: true }, matches };
+};
+
+const defectMeasurements = (question, measurements, rows) => {
+  if (!measurements || typeof measurements !== "object" || rows.length !== 1) return question;
+  const fields = ["t", "h", "aA", "a", "b", "s", "i"];
+  const additions = [];
+  const used = [];
+  for (const field of fields) {
+    const excerpt = measurements[field];
+    if (typeof excerpt !== "string" || !excerpt) continue;
+    const start = question.indexOf(excerpt);
+    const end = start + excerpt.length;
+    if (start < 0 || used.some(([left, right]) => start < right && end > left)) continue;
+    const numbers = excerpt.match(/-?\d+(?:[.,]\d+)?/g) ?? [];
+    if (numbers.length !== 1 || !/\d\s*(?:mm\b|毫米)/i.test(excerpt) || numbers[0].startsWith("-")) continue;
+    additions.push(`${field}=${numbers[0]} mm`);
+    used.push([start, end]);
+  }
+  const pair = measurements.tPair;
+  if (rows[0].item === "3.1" && !additions.some(value => value.startsWith("t=")) &&
+      typeof pair === "string" && pair && question.includes(pair)) {
+    const values = pair.match(/-?\d+(?:[.,]\d+)?/g) ?? [];
+    if (values.length === 2 && /\d\s*(?:mm\b|毫米)/i.test(pair) && values.every(value => !value.startsWith("-"))) {
+      additions.push(`板厚分别为 ${values[0]} mm 和 ${values[1]} mm`);
+    }
+  }
+  return additions.length ? `${question}\n${additions.join("; ")}` : question;
+};
+
+const semanticDefectAnswer = async (question, env, language, matches) => {
+  if (/\b(?:AWS|ASME|API\s*1104|ISO\s*(?!5817\b|6520\b)\d{4,5})\b/i.test(question)) return null;
+  const candidates = matches.flatMap(match => {
+    if (match.score < minimumScore && !iso5817.test(question)) return [];
+    const zhRows = match[answerRows].zh?.rows ?? [];
+    const enRows = match[answerRows].en?.rows ?? [];
+    return (match[answerRows][language]?.rows ?? []).flatMap((row, index) => {
+      if (!row.item || !row.searchHint) return [];
+      const search = [...new Set([row.name, zhRows[index]?.searchHint, enRows[index]?.searchHint].filter(Boolean))].join(" / ");
+      return [{ row, match, search }];
+    });
+  });
+  if (!candidates.length) return null;
+  const catalog = candidates.map(({ row, search }, index) => `${index + 1}. ${row.item} ${search}`).join("\n");
+  const messages = [
+    { role: "system", content: `Map a welding question to supplied ISO 5817 Table 1 imperfection candidates. All observations must come from the user's words. Return JSON only: {"intent":"match|clarify|other","rows":[1],"measurements":{"t":"exact quote"}}. Use match for questions about identifying, comparing or accepting well-described imperfections. Return only relevant candidate numbers, at most three. Do not infer an inspection result, post-weld treatment, or an imperfection from thickness or a request for acceptance alone. Use clarify for a plausible inspection or acceptance question that lacks distinguishing details, or when the likely imperfection is missing from the catalog. Use other for causes, repairs, inspection methods, or unrelated topics. Do not use an adjacent flaw as a substitute. If useful for a single matched flaw, return exact, unaltered continuous excerpts from the question for explicitly stated measurements. Allowed meanings are t for nominal plate or wall thickness, tPair for two stated plate thicknesses, h for the depth, high-low, gap or other specified measured imperfection dimension, aA for actual throat thickness, a for nominal throat thickness, b for reinforcement width, s for nominal butt weld thickness, and i for penetration. Use only explicit mm measurements. Omit uncertain or missing values. Never copy measurements or claims from this catalog.` },
+    { role: "user", content: `Question: ${question}\n\nCandidates:\n${catalog}` }
+  ];
+  const completion = await env.AI.run(generationModel, {
+    messages, max_completion_tokens: 480, temperature: 0, chat_template_kwargs: { enable_thinking: false }
+  });
+  const choice = completion.choices?.[0];
+  const raw = completion.response || choice?.message?.content;
+  if (typeof raw !== "string" || choice?.finish_reason === "length") return null;
+  let selection;
+  try { selection = JSON.parse(raw.trim().replace(/^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$/gi, "")); } catch { return null; }
+  const zh = language === "zh";
+  if (selection?.intent === "clarify") {
+    const answer = zh
+      ? "目前的描述还不足以定位到一个确定的缺欠条目。可以补充这是焊缝表面、焊根还是内部的情况，缺欠呈什么形状，以及你是目视还是用其他方法发现的。"
+      : "The description is not enough to identify a table item. Describe where it is (weld face, root or inside the weld), its shape, and whether it was found visually or by another inspection method.";
+    return { covered: true, generated: true, answer, matches: [] };
+  }
+  if (selection?.intent !== "match" || !Array.isArray(selection.rows) || !selection.rows.length ||
+      selection.rows.length > 3 || !selection.rows.every(id => Number.isInteger(id) && candidates[id - 1])) return null;
+  const chosen = [...new Set(selection.rows)].map(id => candidates[id - 1]);
+  const sources = [...new Set(chosen.map(entry => entry.match))];
+  const rows = chosen.map(entry => ({ ...entry.row, citation: sources.indexOf(entry.match) + 1 }));
+  const ruleEntries = chosen.flatMap(({ row, match }) => reviewedTableItems.filter(entry =>
+    `iso-5817-2023-${entry.card}` === match.id && entry.item === row.item && entry.variant === row.variant
+  ));
+  const assessmentQuestion = defectMeasurements(question, selection.measurements, rows);
+  const boundary = iso5817Boundary(assessmentQuestion, language);
+  if (boundary) return boundaryResponse(env, boundary);
+  return formatDefectAnswer(assessmentQuestion, env, language, sources, rows, ruleEntries, true);
 };
 
 const reviewedCrackAnswer = (question, matches, answerLanguage) => {
@@ -671,25 +758,29 @@ export default {
 
     const annex = await annexAnswer(question, env, answerLanguage);
     if (annex) return json(annex, 200, origin);
-    const table = await reviewedTableAnswer(question, env, answerLanguage);
+    const compareDescription = uncertainIdentification.test(question);
+    const table = compareDescription ? null : await reviewedTableAnswer(question, env, answerLanguage);
     if (table) return json(table, 200, origin);
 
     const embeddings = await env.AI.run(embeddingModel, { text: [question] });
     const queryVector = embeddings.data?.[0];
     if (!Array.isArray(queryVector)) throw new Error("Unexpected embedding response");
 
-    const vectorResult = await env.VECTOR_INDEX.query(queryVector, { topK: 3 });
+    const vectorResult = await env.VECTOR_INDEX.query(queryVector, { topK: 10 });
     const vectorMatches = vectorResult.matches || [];
     const chunks = await getChunksByIds(env.DB, vectorMatches.map(match => match.id));
     const scores = new Map(vectorMatches.map(match => [match.id, Number(match.score.toFixed(4))]));
-    const matches = chunks.map(chunk => ({ ...chunk, score: scores.get(chunk.id) || 0 }));
+    const retrieved = chunks.map(chunk => ({ ...chunk, score: scores.get(chunk.id) || 0 }));
+    const matches = retrieved.slice(0, 3);
 
     if (!isCovered(matches)) {
       return json({ dataBackend: "Cloudflare Vectorize + D1", embeddingModel, generationModel, covered: false, generated: false, answer: null, matches }, 200, origin);
     }
 
-    const reviewed = reviewedCrackAnswer(question, matches, answerLanguage);
+    const reviewed = compareDescription ? null : reviewedCrackAnswer(question, matches, answerLanguage);
     if (reviewed) return json(reviewed, 200, origin);
+    const defect = await semanticDefectAnswer(question, env, answerLanguage, retrieved).catch(() => null);
+    if (defect) return json(defect, 200, origin);
 
     const answer = await completeAnswer(env.AI, buildMessages(question, matches, answerLanguage), answerLanguage);
     if (!answer) return json({ error: "Complete answer unavailable" }, 503, origin);

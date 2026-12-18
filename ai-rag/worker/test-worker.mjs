@@ -2,6 +2,15 @@ import assert from "node:assert/strict";
 import { timingSafeEqual } from "node:crypto";
 import worker, { buildMessages, isCovered } from "./index.js";
 
+const semanticRow = {
+  item: "1.7",
+  code: "5011 / 5012",
+  name: "连续咬边／间断咬边",
+  searchHint: "焊趾边缘沿线的窄槽",
+  decision: "B 级在 t > 3 mm 时 h ≤ min(0.05t, 0.5 mm)。",
+  geometry: { metric: "h", smooth: true, bands: [{ maxT: 3, levels: { B: { deny: true } } }, { levels: { B: { base: "t", coefficient: 0.05, add: 0, cap: 0.5 } } }] }
+};
+
 assert.equal(isCovered([{ score: 0.61 }]), true);
 assert.equal(isCovered([{ score: 0.52 }]), false);
 
@@ -22,6 +31,46 @@ const secret = "test-password";
 const env = { KB_ACCESS_PASSWORD: secret, KB_ATTEMPTS: { limit: async () => ({ success: true }) } };
 const hit = (route, options, bindings = env) => worker.fetch(new Request(`https://example.com${route}`, options), bindings);
 const login = value => ({ method: "POST", headers: { Authorization: `Bearer ${value}` } });
+
+const semanticCard = {
+  id: "iso-5817-2023-undercut-and-grooves",
+  title_zh: "咬边",
+  title_en: "Undercut",
+  text_zh: `知识卡\nAnswer rows: ${JSON.stringify({ rows: [semanticRow] })}`,
+  text_en: `Card\nAnswer rows: ${JSON.stringify({ rows: [{ ...semanticRow, name: "Undercut", searchHint: "Groove along the weld toe" }] })}`,
+  scope_zh: "查表时确认适用条件。",
+  scope_en: "Confirm applicability.",
+  source_page: "ISO 5817:2023",
+  source_section: "Table 1, item 1.7",
+  source_url: "https://www.iso.org/standard/80209.html"
+};
+const semanticAsk = (question, selection, score = 0.7) => hit("/search", {
+  ...login(secret), body: JSON.stringify({ query: question })
+}, {
+  ...env,
+  DB: { prepare: () => ({ bind: () => ({ all: async () => ({ results: [semanticCard] }) }) }) },
+  VECTOR_INDEX: { query: async () => ({ matches: [{ id: semanticCard.id, score }] }) },
+  AI: { run: async (model, input) => {
+    if (model.includes("bge-m3")) return { data: [[0.5]] };
+    assert.ok(score >= 0.55, "Out-of-scope questions should not invoke the generator");
+    assert.match(input.messages[1].content, /焊趾边缘沿线的窄槽/);
+    return { response: JSON.stringify(selection) };
+  } }
+}).then(response => response.json());
+const grooveQuestion = "焊道边上像被挖了一条细槽，B级、板厚12毫米，槽深0.6毫米，能收吗？";
+const matchedGroove = await semanticAsk(grooveQuestion, {
+  intent: "match", rows: [1], measurements: { h: "槽深0.6毫米", t: "板厚12毫米" }
+});
+assert.equal(matchedGroove.reviewed.rows[0].item, "1.7");
+assert.match(matchedGroove.reviewed.assessment, /如果现场确认.*上限为 0\.5 mm.*0\.6 mm，超过/s);
+const inventedMeasurement = await semanticAsk(grooveQuestion, {
+  intent: "match", rows: [1], measurements: { h: "槽深0.2毫米", t: "板厚12毫米" }
+});
+assert.doesNotMatch(inventedMeasurement.reviewed.assessment, /实测|0\.2 mm/);
+const ambiguousDefect = await semanticAsk("焊道附近有一个异常，能不能收？", { intent: "clarify", rows: [] });
+assert.deepEqual(ambiguousDefect.matches, []);
+assert.match(ambiguousDefect.answer, /请|可以补充/);
+assert.equal((await semanticAsk("怎么给电脑换硬盘？", {}, 0.43)).covered, false);
 
 assert.equal((await hit("/health")).status, 401);
 assert.equal((await hit("/search", { method: "POST" })).status, 401);
