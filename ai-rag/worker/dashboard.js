@@ -342,6 +342,89 @@ const multipleImperfectionAssessment = (question, row, language) => {
     : `${working}The item 4.2 level ${level} maximum is ${limit}%. The area percentage of ${displayed}% ${exceeds ? "exceeds the limit" : "is within the limit"}. ${ref}\n\n${prerequisite}`;
 };
 
+const annexAQuestion = /附[录件]\s*A(?![a-z0-9])|\bannex\s+A\b/i;
+const porosityPercentage = /(?:气孔|孔隙).{0,12}(?:面积(?:占比|率|百分比)|百分(?:比|率))|\b(?:porosity percentage|(?:pore|porosity) area (?:percentage|fraction))\b/i;
+const annexBQuestion = /附[录件]\s*B(?![a-z0-9])|表\s*B\.1|\b(?:annex\s+B|table\s+B\.1|C\s*63|B\s*(?:90|125)|FAT\s*(?:63|90|125))\b|(?:钢焊缝|焊缝).{0,10}疲劳.{0,12}(?:验收|缺欠|判据|附加)|\bfatigue\b.{0,40}\b(?:weld acceptance|imperfection criteria|additional criteria)\b/i;
+const fatigueTopics = [
+  ["root", /(?:设计|焊根侧?)熔深|部分[熔焊]透|\b(?:design penetration|partial[ -]penetration)\b|\bB\.4\b/i],
+  ["toe", /焊趾|过渡半径|\b(?:toe angle|weld toe|transition radius|5052|B\.3|1\.12)\b/i],
+  ["alignment", /错[边位]|\b(?:misalignment|5071|5072|508|3\.1|3\.3)\b/i],
+  ["pores", /气孔|孔隙|\b(?:porosity|pores?|201[1-4]|2\.[3-5])\b/i],
+  ["internal", /空腔|虫孔|夹杂|夹渣|\b(?:cavit(?:y|ies)|wormholes?|inclusions?|201[56]|30[0-3]|2\.[69])\b/i],
+  ["surface", /咬边|收缩沟槽|下塌|未填满|凹陷|飞溅|余高|凸度|熔透过量|(?:显微)?未熔合|焊脚|\b(?:undercut|shrinkage groove|sagging|incompletely filled|concavity|spatter|reinforcement|excess(?:ive)? weld metal|convexity|excessive penetration|micro lack of fusion|asymmetry|1\.(?:[57-9]|1[01467]|23))\b/i]
+];
+
+const porosityAssessment = (question, zh) => {
+  const areaUnit = "mm(?:²|\\^?2\\b)|平方毫米";
+  const pore = caseMeasurement(question, "气孔(?:总)?面积|孔隙总面积|\\b(?:total )?pore area\\b", areaUnit);
+  const evaluation = caseMeasurement(question, "评定(?:区域)?面积|\\bevaluation area\\b", areaUnit);
+  if (pore === null && evaluation === null) return zh
+    ? "算例：评定面积为 200 mm²，计入的气孔总面积为 8 mm²，气孔面积占比 = 8 ÷ 200 × 100% = 4%。[1]"
+    : "Example: an evaluation area of 200 mm² and a counted pore area of 8 mm² give 8 ÷ 200 × 100% = 4%. [1]";
+  if (pore === null || evaluation === null || evaluation <= 0 || pore > evaluation) return zh
+    ? "请给出同一评定区域的气孔总面积和评定面积。评定面积应大于零，计入的气孔总面积不得大于评定面积。[1]"
+    : "Supply the counted pore area and the evaluation area for the same region. The evaluation area must be positive and the counted pore area cannot exceed it. [1]";
+  const percentage = Number((pore / evaluation * 100).toFixed(6));
+  return zh
+    ? `气孔面积占比 = ${pore} ÷ ${evaluation} × 100% = ${percentage}%。这个结果用于和适用条目的限值比较，验收还要检查该条目的其他条件。[1]`
+    : `Pore area percentage = ${pore} ÷ ${evaluation} × 100% = ${percentage}%. Compare it with the applicable limit and check the remaining conditions for acceptance. [1]`;
+};
+
+const fatigueAssessment = (question, topics, zh) => {
+  const levels = [...new Set([...question.matchAll(/\b(B\s*(?:90|125)|C\s*63)\b/gi)]
+    .map(([, level]) => level.replace(/\s/g, "").toUpperCase()))];
+  if (levels.length !== 1) return null;
+  const [level] = levels;
+  if (level === "B125" && /角焊缝|\bfillet weld\b/i.test(question)) return zh
+    ? "附录 B.2 排除角焊缝，不能用 B125 判定这个角焊缝。请核对图纸指定的接头和等级。[1]"
+    : "Annex B.2 excludes fillet welds from B125. Check the joint and designation specified on the drawing. [1]";
+  if (!topics.includes("toe") || level === "C63") return null;
+  const radius = caseMeasurement(question, "\\br\\s*[=＝]|(?:焊趾|过渡)半径|\\b(?:toe|transition) radius\\b");
+  const thickness = caseMeasurement(question, thicknessLabel);
+  if (radius === null || thickness === null || thickness <= 3) return null;
+  const minimum = level === "B90" ? 1 : 4;
+  return zh
+    ? `t = ${thickness} mm，表 B.1 对 ${level} 的焊趾半径下限为 ${minimum} mm。实测 r = ${radius} mm，${radius < minimum ? "低于该下限" : "满足该半径要求"}。此处只判定焊趾半径。[1]`
+    : `At t = ${thickness} mm, the Table B.1 minimum toe radius for ${level} is ${minimum} mm. The measured r = ${radius} mm ${radius < minimum ? "is below the minimum" : "meets the radius requirement"}. This check covers the toe radius only. [1]`;
+};
+
+const annexAnswer = async (question, env, language) => {
+  const appendixB = annexBQuestion.test(question);
+  const appendixA = annexAQuestion.test(question) || (!appendixB && porosityPercentage.test(question) &&
+    /怎么(?:算|计算)|如何(?:计算|求)|计算|算例|\b(?:calculate|compute|example)\b/i.test(question));
+  if ((!appendixA && !appendixB) || /\b(?:AWS|ASME|API\s*1104)\b/i.test(question)) return null;
+  const boundary = iso5817Boundary(question, language);
+  if (boundary) return boundaryResponse(env, boundary);
+
+  const ids = [
+    ...(appendixA ? ["iso-5817-2023-annex-a-porosity"] : []),
+    ...(appendixB ? ["iso-5817-2023-annex-b-fatigue"] : [])
+  ];
+  const matches = await getChunksByIds(env.DB, ids);
+  if (matches.length !== ids.length) return null;
+
+  const zh = language === "zh";
+  const topics = fatigueTopics.filter(([, pattern]) => pattern.test(question)).map(([topic]) => topic);
+  const specificPores = [
+    ["clustered", /(?:局部|成簇|聚集)气孔|\b(?:clustered|locali[sz]ed) porosity\b|\b2013\b|(?:第\s*2\.4\s*项|\bitem\s+2\.4\b)/i],
+    ["uniform", /均布气孔|均匀分布气孔|\buniform(?:ly distributed)? porosity\b|\b201[12]\b|(?:第\s*2\.3\s*项|\bitem\s+2\.3\b)/i],
+    ["linear", /线状气孔|\blinear porosity\b|\b2014\b|(?:第\s*2\.5\s*项|\bitem\s+2\.5\b)/i]
+  ].filter(([, pattern]) => pattern.test(question)).map(([key]) => key);
+  const listCriteria = /(?:表\s*B\.1|\btable\s*B\.1\b)/i.test(question) && /全部|哪些|列出|\b(?:list|all)\b/i.test(question);
+  const selected = topics.length ? topics : listCriteria ? fatigueTopics.map(([topic]) => topic) : ["designation", "root"];
+  const rows = appendixB ? matches.at(-1)[answerRows][language].rows
+    .filter(row => selected.includes(row.key) || (selected.includes("pores") && row.key.startsWith("pores-") &&
+      (!specificPores.length || specificPores.includes(row.key.slice("pores-".length)))))
+    .map(row => ({ ...row, citation: matches.length })) : [];
+  const lead = matches.map((card, index) => `${card.text[language]} [${index + 1}]`).join("\n\n");
+  const context = matches.map((card, index) => `${card.scope[language]} [${index + 1}]`).join("\n\n");
+  const assessment = appendixA ? porosityAssessment(question, zh) : fatigueAssessment(question, topics, zh);
+  const answer = [lead, assessment, ...rows.map(row =>
+    [row.name, row.reference, row.decision, row.note, `[${row.citation}]`].filter(Boolean).join(" · ")
+  ), context].filter(Boolean).join("\n\n");
+  return { covered: true, generated: false, answer, reviewed: { annex: true, forceTable: rows.length > 0, lead, context, rows, assessment }, matches };
+};
+
 const reviewedTableAnswer = async (question, env, answerLanguage) => {
   if (/\b(?:AWS|ASME|API\s*1104|ISO\s*(?!5817\b|6520\b)\d{4,5})\b|裂纹|预防|原因|成因|维修|无损|\b(?:cracks?|causes?|prevent(?:ion)?|repair|NDT)\b/i.test(question)) return null;
   const { items, codes } = imperfectionReferences(question);
@@ -586,6 +669,8 @@ export default {
     const boundary = iso5817.test(question) && iso5817Boundary(question, answerLanguage);
     if (boundary) return json(await boundaryResponse(env, boundary), 200, origin);
 
+    const annex = await annexAnswer(question, env, answerLanguage);
+    if (annex) return json(annex, 200, origin);
     const table = await reviewedTableAnswer(question, env, answerLanguage);
     if (table) return json(table, 200, origin);
 

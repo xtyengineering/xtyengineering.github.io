@@ -122,6 +122,7 @@
     const zh = language === "zh";
     const format = value => formatAnswer(value, referenceCount);
     const location = row => {
+      if (row.reference) return row.reference;
       const item = zh ? `表 1 第 ${row.item} 项` : `Table 1, item ${row.item}`;
       if (!row.code) return `${item} · ${zh ? "无 ISO 6520-1 缺欠代码" : "No ISO 6520-1 code"}`;
       return `${zh ? "ISO 6520-1 缺欠代码" : "ISO 6520-1 code"} ${row.code} · ${item}`;
@@ -131,7 +132,7 @@
       ${row.note ? `<p class="kb-row-note">${format(row.note)}</p>` : ""}`;
     const entries = detail.forceTable || detail.rows.length > 1
       ? `<table class="kb-review-table" aria-label="${zh ? "ISO 5817 缺欠验收对照" : "ISO 5817 imperfection acceptance"}">
-          <thead><tr><th scope="col">${zh ? "缺欠与标准位置" : "Imperfection and reference"}</th>
+          <thead><tr><th scope="col">${detail.annex ? (zh ? "核查项目与来源" : "Check and reference") : (zh ? "缺欠与标准位置" : "Imperfection and reference")}</th>
           <th scope="col">${zh ? "等级判定与备注" : "Acceptance and conditions"}</th></tr></thead>
           <tbody>${detail.rows.map(row => `<tr><th scope="row">${format(row.name)}<small>${escapeHtml(location(row))}${row.citation ? ` ${format(`[${row.citation}]`)}` : ""}</small></th>
             <td>${decision(row)}</td></tr>`).join("")}</tbody>

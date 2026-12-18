@@ -212,6 +212,27 @@ const poreCards = [
   ]),
   poreCard("multiple-imperfections", [{ item: "4.1", code: null }, { item: "4.2", code: null }])
 ];
+const annexCard = (key, entries) => {
+  const detail = (language, name) => `${name}\nAnswer rows: ${JSON.stringify({
+    rows: entries.map(([key, zh, en]) => ({ key, name: language === "zh" ? zh : en, reference: "Annex reference", decision: "Verified criteria" }))
+  })}`;
+  return {
+    ...detailRow,
+    id: `iso-5817-2023-annex-${key}`,
+    text_zh: detail("zh", "已核对附录"),
+    text_en: detail("en", "Checked annex")
+  };
+};
+poreCards.push(
+  annexCard("a-porosity", []),
+  annexCard("b-fatigue", [
+    ["designation", "图纸标记", "Drawing designation"],
+    ["root", "设计熔深", "Design penetration"],
+    ["toe", "焊趾半径", "Weld toe radius"],
+    ["pores-clustered", "局部气孔", "Clustered porosity"],
+    ["pores-linear", "线状气孔", "Linear porosity"]
+  ])
+);
 const poreAsk = (question, answerLanguage) => hit("/search", {
   ...query, body: JSON.stringify({ query: question, answerLanguage })
 }, {
@@ -227,6 +248,24 @@ assert.equal(porosityOverview.reviewed.forceTable, true);
 assert.deepEqual(porosityOverview.reviewed.rows.map(row => [row.item, row.citation]), [["1.3", 1], ["1.18", 1], ["2.3", 2], ["2.4", 2], ["2.5", 3]]);
 assert.equal(porosityOverview.reviewed.rows[0].remark, "核对后的备注");
 assert.equal(porosityOverview.generated, false);
+const annexA = await poreAsk("附录 A：气孔总面积 8 mm²，评定面积 200 mm²，面积占比多少？", "zh");
+assert.match(annexA.reviewed.assessment, /8 ÷ 200 × 100% = 4%/);
+assert.deepEqual(annexA.reviewed.rows, []);
+const invalidArea = await poreAsk("Annex A, total pore area 8 mm^2, evaluation area 0 mm^2", "en");
+assert.match(invalidArea.reviewed.assessment, /must be positive/);
+const annexB = await poreAsk("ISO 5817-B90 板厚 t=12 mm，焊趾半径 r=0.8 mm，满足吗？", "zh");
+assert.deepEqual(annexB.reviewed.rows.map(row => row.key), ["toe"]);
+assert.match(annexB.reviewed.assessment, /0\.8 mm，低于该下限/);
+const annexSwitch = await poreAsk("ISO 5817-B90 板厚 t=12 mm，焊趾半径 r=0.8 mm，满足吗？", "en");
+assert.equal(annexSwitch.reviewed.rows[0].name, "Weld toe radius");
+assert.match(annexSwitch.reviewed.assessment, /minimum toe radius for B90 is 1 mm/);
+const excluded = await poreAsk("Can B125 be used to accept a fillet weld?", "en");
+assert.match(excluded.reviewed.assessment, /excludes fillet welds/);
+const fatiguePores = await poreAsk("B90 气孔面积占比怎么算？", "zh");
+assert.deepEqual(fatiguePores.matches.map(match => match.id), ["iso-5817-2023-annex-b-fatigue"]);
+assert.deepEqual(fatiguePores.reviewed.rows.map(row => row.key), ["pores-clustered", "pores-linear"]);
+const clusteredFatigue = await poreAsk("B90 的局部气孔怎么验收？", "zh");
+assert.deepEqual(clusteredFatigue.reviewed.rows.map(row => row.key), ["pores-clustered"]);
 const poreComparison = await poreAsk("表面气孔和根部气孔有什么区别？", "zh");
 assert.deepEqual(poreComparison.reviewed.rows.map(row => row.item), ["1.3", "1.18"]);
 const craterAssessment = await poreAsk("End crater pipe with d = 2.1 mm: can it pass?", "en");
