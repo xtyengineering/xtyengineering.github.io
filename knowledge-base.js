@@ -178,7 +178,7 @@
         ${detail ? `<span class="kb-source-detail">${escapeHtml(detail)}</span>` : ""}
       </li>`;
     }).join("");
-    const scope = matches[citationNumbers[0] - 1]?.scope || first?.scope || {};
+    const scope = data.scope || matches[citationNumbers[0] - 1]?.scope || first?.scope || {};
     result.innerHTML = `<article class="kb-answer">
       <h2>${bilingual("Answer", "回答")}</h2>
       ${data.reviewed ? renderReviewedAnswer(data.reviewed, language, matches.length) : `
@@ -200,13 +200,18 @@
 
       const original = await answerFor(search, search.originalLanguage, current);
       if (!original.data?.covered || session !== current || activeSearch !== search) return original;
-      if (original.data.answerText) {
+      if (original.data.generated && !original.data.reviewed && original.data.answer && original.data.matches?.length) {
         const translated = await requestAnswer("translate", current, {
-          answerText: original.data.answerText,
-          answerLanguage: language,
-          sourceIds: original.data.matches.map(match => match.id)
+          answerText: original.data.answer,
+          answerLanguage: language
         }).catch(() => null);
-        if (translated?.data || translated?.status === 401 || translated?.status === 429) return translated;
+        if (translated?.data) {
+          return {
+            status: translated.status,
+            data: { ...translated.data, matches: original.data.matches, scope: original.data.scope }
+          };
+        }
+        if (translated?.status === 401 || translated?.status === 429) return translated;
       }
       if (session !== current || activeSearch !== search) return original;
       return requestAnswer("search", current, payload);
