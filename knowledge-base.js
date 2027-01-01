@@ -130,12 +130,30 @@
     const decision = row => `<div class="kb-row-decision">${format(row.decision)}</div>
       ${row.remark ? `<p class="kb-row-note">${detail.forceTable ? `<strong>${zh ? "表中备注" : "Table remark"}</strong> ` : ""}${format(row.remark)}</p>` : ""}
       ${row.note ? `<p class="kb-row-note">${format(row.note)}</p>` : ""}`;
+    const tableBodies = () => {
+      const headings = new Map(zh
+        ? [["表面缺欠组", "表面缺欠"], ["内部缺欠组", "内部缺欠"]]
+        : [["Surface imperfections", "Surface imperfections"], ["Internal imperfections", "Internal imperfections"]]);
+      const groups = new Map();
+      for (const row of detail.rows) {
+        const reference = location(row);
+        const [prefix, ...details] = reference.split(" · ");
+        const heading = details.length ? headings.get(prefix) : undefined;
+        const rows = groups.get(heading) ?? [];
+        const locationText = heading ? details.join(" · ") : reference;
+        rows.push(`<tr><th scope="row">${format(row.name)}<small>${escapeHtml(locationText)}${row.citation ? ` ${format(`[${row.citation}]`)}` : ""}</small></th>
+            <td>${decision(row)}</td></tr>`);
+        groups.set(heading, rows);
+      }
+      return Array.from(groups, ([heading, rows]) => `<tbody>
+        ${heading ? `<tr class="kb-review-group"><th colspan="2" scope="rowgroup">${escapeHtml(heading)}</th></tr>` : ""}
+        ${rows.join("")}</tbody>`).join("");
+    };
     const entries = detail.forceTable || detail.rows.length > 1
       ? `<table class="kb-review-table" aria-label="${zh ? "ISO 5817 缺欠验收对照" : "ISO 5817 imperfection acceptance"}">
           <thead><tr><th scope="col">${detail.annex ? (zh ? "核查项目与来源" : "Check and reference") : (zh ? "缺欠与标准位置" : "Imperfection and reference")}</th>
           <th scope="col">${zh ? "等级判定与备注" : "Acceptance and conditions"}</th></tr></thead>
-          <tbody>${detail.rows.map(row => `<tr><th scope="row">${format(row.name)}<small>${escapeHtml(location(row))}${row.citation ? ` ${format(`[${row.citation}]`)}` : ""}</small></th>
-            <td>${decision(row)}</td></tr>`).join("")}</tbody>
+          ${tableBodies()}
         </table>`
       : detail.rows.map(row => `<section class="kb-review-single"><h3>${format(row.name)}</h3>
           <p class="kb-row-note">${escapeHtml(location(row))}</p>
