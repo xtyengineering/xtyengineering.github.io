@@ -135,7 +135,7 @@
       : [["Surface imperfections", "Surface imperfections"], ["Internal imperfections", "Internal imperfections"]]);
     const itemHeadings = zh ? { "1": "表面缺欠", "2": "内部缺欠" } : { "1": "Surface imperfections", "2": "Internal imperfections" };
     const gradeTable = table => {
-      const grades = ["B", "C", "D"];
+      const grades = ["D", "C", "B"];
       const gradeText = value => format(value).replace(/\baA\b/g, "a<sub>A</sub>");
       return `${table.conditions ? `<p class="kb-grade-conditions">${gradeText(table.conditions)}</p>` : ""}
         <table class="kb-review-table kb-grade-table" aria-label="${zh ? "质量等级限值" : "Quality level limits"}">
