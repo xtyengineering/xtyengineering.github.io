@@ -128,29 +128,50 @@
       if (!row.code) return `${item} · ${zh ? "无 ISO 6520-1 缺欠代码" : "No ISO 6520-1 code"}`;
       return `${zh ? "ISO 6520-1 缺欠代码" : "ISO 6520-1 code"} ${row.code} · ${item}`;
     };
-    const decision = row => `<div class="kb-row-decision">${format(row.decision)}</div>
-      ${row.remark ? `<p class="kb-row-note">${detail.forceTable ? `<strong>${zh ? "表中备注" : "Table remark"}</strong> ` : ""}${format(row.remark)}</p>` : ""}
+    const notes = row => `${row.remark ? `<p class="kb-row-note">${detail.forceTable ? `<strong>${zh ? "表中备注" : "Table remark"}</strong> ` : ""}${format(row.remark)}</p>` : ""}
       ${row.note ? `<p class="kb-row-note">${format(row.note)}</p>` : ""}`;
-    const tableBodies = () => {
-      const headings = new Map(zh
-        ? [["表面缺欠组", "表面缺欠"], ["内部缺欠组", "内部缺欠"]]
-        : [["Surface imperfections", "Surface imperfections"], ["Internal imperfections", "Internal imperfections"]]);
+    const headings = new Map(zh
+      ? [["表面缺欠组", "表面缺欠"], ["内部缺欠组", "内部缺欠"]]
+      : [["Surface imperfections", "Surface imperfections"], ["Internal imperfections", "Internal imperfections"]]);
+    const itemHeadings = zh ? { "1": "表面缺欠", "2": "内部缺欠" } : { "1": "Surface imperfections", "2": "Internal imperfections" };
+    const gradeTable = table => {
+      const grades = ["B", "C", "D"];
+      const gradeText = value => format(value).replace(/\baA\b/g, "a<sub>A</sub>");
+      return `${table.conditions ? `<p class="kb-grade-conditions">${gradeText(table.conditions)}</p>` : ""}
+        <table class="kb-review-table kb-grade-table" aria-label="${zh ? "质量等级限值" : "Quality level limits"}">
+          <thead><tr><th scope="col">${zh ? "核查项目" : "Check"}</th>
+            ${grades.map(grade => `<th scope="col">${zh ? `${grade} 级` : `Level ${grade}`}</th>`).join("")}</tr></thead>
+          <tbody>${table.rows.map(({ criterion, levels }) => `<tr><th scope="row">${gradeText(criterion)}</th>
+            ${grades.map(grade => `<td>${gradeText(levels[grade])}</td>`).join("")}</tr>`).join("")}</tbody>
+        </table>`;
+    };
+    const groupedRows = () => {
       const groups = new Map();
       for (const row of detail.rows) {
         const reference = location(row);
         const [prefix, ...details] = reference.split(" · ");
-        const heading = details.length ? headings.get(prefix) : undefined;
+        const explicit = details.length ? headings.get(prefix) : undefined;
+        const heading = explicit ?? (row.gradeTable ? itemHeadings[row.item?.split(".")[0]] : undefined);
         const rows = groups.get(heading) ?? [];
-        const locationText = heading ? details.join(" · ") : reference;
-        rows.push(`<tr><th scope="row">${format(row.name)}<small>${escapeHtml(locationText)}${row.citation ? ` ${format(`[${row.citation}]`)}` : ""}</small></th>
-            <td>${decision(row)}</td></tr>`);
+        const locationText = explicit ? details.join(" · ") : reference;
+        const provenance = `${escapeHtml(locationText)}${row.citation ? ` ${format(`[${row.citation}]`)}` : ""}`;
+        rows.push({ row, provenance });
         groups.set(heading, rows);
       }
-      return Array.from(groups, ([heading, rows]) => `<tbody>
-        ${heading ? `<tr class="kb-review-group"><th colspan="2" scope="rowgroup">${escapeHtml(heading)}</th></tr>` : ""}
-        ${rows.join("")}</tbody>`).join("");
+      return groups;
     };
-    const entries = detail.forceTable || detail.rows.length > 1
+    const decision = row => `<div class="kb-row-decision">${format(row.decision)}</div>`;
+    const tableBodies = () => Array.from(groupedRows(), ([heading, rows]) => `<tbody>
+        ${heading ? `<tr class="kb-review-group"><th colspan="2" scope="rowgroup">${escapeHtml(heading)}</th></tr>` : ""}
+        ${rows.map(({ row, provenance }) => `<tr><th scope="row">${format(row.name)}<small>${provenance}</small></th>
+          <td>${decision(row)}${notes(row)}</td></tr>`).join("")}</tbody>`).join("");
+    const gradeEntries = () => Array.from(groupedRows(), ([heading, rows]) => `<section class="kb-grade-group">
+      ${heading ? `<h3 class="kb-grade-heading">${escapeHtml(heading)}</h3>` : ""}
+      ${rows.map(({ row, provenance }) => `<section class="kb-grade-item">
+        <h4>${format(row.name)}</h4><p class="kb-grade-reference">${provenance}</p>
+        ${row.gradeTable ? gradeTable(row.gradeTable) : decision(row)}${notes(row)}
+      </section>`).join("")}</section>`).join("");
+    const entries = detail.rows.some(row => row.gradeTable) ? gradeEntries() : detail.forceTable || detail.rows.length > 1
       ? `<table class="kb-review-table" aria-label="${zh ? "ISO 5817 缺欠验收对照" : "ISO 5817 imperfection acceptance"}">
           <thead><tr><th scope="col">${detail.annex ? (zh ? "核查项目与来源" : "Check and reference") : (zh ? "缺欠与标准位置" : "Imperfection and reference")}</th>
           <th scope="col">${zh ? "等级判定与备注" : "Acceptance and conditions"}</th></tr></thead>
