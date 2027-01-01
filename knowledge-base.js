@@ -121,6 +121,7 @@
   const renderReviewedAnswer = (detail, language, referenceCount) => {
     const zh = language === "zh";
     const format = value => formatAnswer(value, referenceCount);
+    const context = detail.context?.trim();
     const location = row => {
       if (row.reference) return row.reference;
       const item = zh ? `表 1 第 ${row.item} 项` : `Table 1, item ${row.item}`;
@@ -163,7 +164,7 @@
     return `<div class="kb-review" lang="${zh ? "zh-CN" : "en"}">
       ${detail.assessment ? `<p class="kb-assessment">${format(detail.assessment)}</p>` : ""}
       <p>${format(detail.lead)}</p>${entries}
-      <p class="kb-scope">${format(detail.context)}</p>
+      ${context ? `<p class="kb-scope">${format(context)}</p>` : ""}
     </div>`;
   };
 
