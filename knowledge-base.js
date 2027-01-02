@@ -128,7 +128,7 @@
       if (!row.code) return `${item} · ${zh ? "无 ISO 6520-1 缺欠代码" : "No ISO 6520-1 code"}`;
       return `${zh ? "ISO 6520-1 缺欠代码" : "ISO 6520-1 code"} ${row.code} · ${item}`;
     };
-    const notes = row => `${row.remark ? `<p class="kb-row-note">${detail.forceTable ? `<strong>${zh ? "表中备注" : "Table remark"}</strong> ` : ""}${format(row.remark)}</p>` : ""}
+    const notes = row => `${row.remark ? `<p class="kb-row-note kb-row-remark">${detail.forceTable ? `<strong class="kb-row-note-label">${zh ? "表中备注" : "Table remark"}</strong> ` : ""}${format(row.remark)}</p>` : ""}
       ${row.note ? `<p class="kb-row-note">${format(row.note)}</p>` : ""}`;
     const headings = new Map(zh
       ? [["表面缺欠组", "表面缺欠"], ["内部缺欠组", "内部缺欠"]]
