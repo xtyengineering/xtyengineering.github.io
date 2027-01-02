@@ -12,7 +12,8 @@
   <style>
     :is(.kb-page, .kb-notice) [data-l="zh"] { display: none; }
     html[lang="zh-CN"] :is(.kb-page, .kb-notice) [data-l="en"] { display: none; }
-    html[lang="zh-CN"] :is(.kb-page, .kb-notice) [data-l="zh"] { display: inline; }
+    html[lang="zh-CN"] .kb-page [data-l="zh"] { display: inline; }
+    html[lang="zh-CN"] .kb-notice [data-l="zh"] { display: block; }
     .kb-page { max-width: 820px; padding-block: clamp(34px, 6vw, 68px); }
     .kb-page h1 { margin: 0 0 24px; font: 500 clamp(36px, 6vw, 54px)/1.15 var(--serif); letter-spacing: -.035em; }
     .kb-panel, .kb-answer, .kb-state {
@@ -77,6 +78,8 @@
     #kb-access-status:empty { display: none; }
     .kb-notice { max-width: 820px; padding-block-end: 22px; color: var(--muted); font-size: 13px; line-height: 1.6; }
     .kb-notice strong { margin-inline-end: .4em; }
+    .kb-notice p { margin: 0; }
+    .kb-notice p + p { margin-block-start: 6px; }
     #kb-result:not(:empty) { margin-top: 18px; }
     .kb-answer { border-left: 3px solid var(--steel); }
     .kb-answer h2, .kb-state h2 { margin: 0 0 10px; font-size: 21px; line-height: 1.3; }
@@ -172,10 +175,18 @@
 
   <footer>
     <div class="wrap footer-grid"><div>Welding, materials &amp; the structures they make possible.</div><div><a href="about.html">About</a><a href="mailto:xiaoty89757@gmail.com">Email ↗</a><span>© 2026</span></div></div>
-    <p class="wrap kb-notice" id="kb-notice" data-i18n-ignore>
-      <span data-l="en"><strong>Use of this tool</strong> AI-generated answers are for reference only. For design, fabrication, inspection or acceptance, consult the original text of the applicable standards and editions, and follow the project contract and technical specifications.</span>
-      <span data-l="zh"><strong>使用说明</strong> AI 生成的回答仅供参考。设计、制造、检验或验收时，请核对项目适用版本的标准原文，并按合同及项目技术文件执行。</span>
-    </p>
+    <div class="wrap kb-notice" id="kb-notice" data-i18n-ignore>
+      <div data-l="en" lang="en">
+        <p><strong>Disclaimer</strong> AI-generated answers are for learning and general reference only. They may contain errors, omissions or outdated information. The site makes no guarantee as to their accuracy, completeness or suitability for a particular project.</p>
+        <p>For design, fabrication, inspection or acceptance, consult the original text of the standards and editions applicable to the project and follow the contract and technical documents. Engineering decisions and approvals are the responsibility of qualified personnel authorized by the project.</p>
+        <p>To the extent permitted by applicable law, the site and its operator are not liable for loss, damage or rework costs arising from the use of or reliance on these answers. Any liability that cannot lawfully be excluded or limited remains unaffected.</p>
+      </div>
+      <div data-l="zh" lang="zh-CN">
+        <p><strong>免责声明</strong> AI 生成的回答仅供学习和一般技术参考，可能存在错误、遗漏或信息过时。本站不保证答案的准确性、完整性或对特定工程的适用性。</p>
+        <p>设计、制造、检验或验收时，应核对项目适用版本的标准原文，并按合同及项目技术文件执行。工程判断和签批由项目授权的合资格人员负责。</p>
+        <p>在适用法律允许的范围内，本站及其运营者不对因使用或依赖这些回答而产生的损失、损害或返工费用承担责任。依法不得排除或限制的责任，仍按适用法律执行。</p>
+      </div>
+    </div>
   </footer>
 </body>
 </html>
