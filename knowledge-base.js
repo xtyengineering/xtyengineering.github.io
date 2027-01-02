@@ -136,13 +136,16 @@
     const itemHeadings = zh ? { "1": "表面缺欠", "2": "内部缺欠" } : { "1": "Surface imperfections", "2": "Internal imperfections" };
     const gradeTable = table => {
       const grades = ["D", "C", "B"];
+      const hasSources = table.rows.some(({ source }) => source);
       const gradeText = value => format(value).replace(/\baA\b/g, "a<sub>A</sub>");
       return `${table.conditions ? `<p class="kb-grade-conditions">${gradeText(table.conditions)}</p>` : ""}
-        <table class="kb-review-table kb-grade-table" aria-label="${zh ? "质量等级限值" : "Quality level limits"}">
+        <table class="kb-review-table kb-grade-table${hasSources ? " kb-grade-table-sourced" : ""}" aria-label="${zh ? "质量等级限值" : "Quality level limits"}">
           <thead><tr><th scope="col">${zh ? "核查项目" : "Check"}</th>
-            ${grades.map(grade => `<th scope="col">${zh ? `${grade} 级` : `Level ${grade}`}</th>`).join("")}</tr></thead>
-          <tbody>${table.rows.map(({ criterion, levels }) => `<tr><th scope="row">${gradeText(criterion)}</th>
-            ${grades.map(grade => `<td>${gradeText(levels[grade])}</td>`).join("")}</tr>`).join("")}</tbody>
+            ${grades.map(grade => `<th scope="col">${zh ? `${grade} 级` : `Level ${grade}`}</th>`).join("")}
+            ${hasSources ? `<th scope="col" class="kb-grade-source">${zh ? "判据出处" : "Source"}</th>` : ""}</tr></thead>
+          <tbody>${table.rows.map(({ criterion, levels, source }) => `<tr><th scope="row">${gradeText(criterion)}</th>
+            ${grades.map(grade => `<td>${gradeText(levels[grade])}</td>`).join("")}
+            ${hasSources ? `<td class="kb-grade-source">${source ? escapeHtml(source) : ""}</td>` : ""}</tr>`).join("")}</tbody>
         </table>`;
     };
     const groupedRows = () => {
