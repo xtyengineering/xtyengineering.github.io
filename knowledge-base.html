@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Welding Q&amp;A · XIAO Tingyu</title>
-  <meta name="description" data-i18n-description content="Ask a welding question and check the sources. Access password required.">
+  <title>ISO 5817 Weld Imperfection Assessment · XIAO Tingyu</title>
+  <meta name="description" data-i18n-description content="Check weld imperfections and acceptance limits under ISO 5817:2023. Access password required.">
   <meta name="robots" content="noindex, nofollow">
   <link rel="stylesheet" href="style.css">
   <link rel="icon" href="favicon.svg?v=20260929-4" type="image/svg+xml">
@@ -129,15 +129,15 @@
   </style>
   <script>document.documentElement.classList.add("i18n-loading")</script>
   <script src="blog-nav.js?v=20261216-13" defer></script>
-  <script src="i18n.js?v=20261216-14" defer></script>
-  <script src="knowledge-base.js?v=20270102-3" defer></script>
+  <script src="i18n.js?v=20270102-4" defer></script>
+  <script src="knowledge-base.js?v=20270102-4" defer></script>
 </head>
 <body>
   <a href="#main" class="skip">Skip to content</a>
   <header><div class="wrap nav"><a class="wordmark" href="./" aria-label="XIAO Tingyu home"><span class="initials">T.X</span></a><nav aria-label="Primary navigation"><a href="./">Blog</a><a href="projects.html">Projects</a><a href="toolkit.html" aria-current="page">Toolkit</a><a href="about.html">About</a></nav></div></header>
 
   <main id="main" class="wrap kb-page" data-i18n-ignore>
-    <h1><span data-l="en">Welding Q&amp;A</span><span data-l="zh">焊接技术问答</span></h1>
+    <h1><span data-l="en">ISO 5817 Weld Imperfection Assessment</span><span data-l="zh">ISO 5817 焊缝缺欠评定</span></h1>
     <section id="kb-locked" class="kb-panel kb-access" aria-labelledby="kb-password-label">
       <form id="kb-access-form" method="post">
         <label id="kb-password-label" for="kb-password"><span data-l="en">Access password</span><span data-l="zh">访问密码</span></label>
@@ -153,10 +153,10 @@
       <section class="kb-panel" aria-labelledby="kb-label">
         <form id="kb-form">
           <div class="kb-prompt">
-            <label id="kb-label" for="kb-query"><span data-l="en">What would you like to ask about welding?</span><span data-l="zh">你想查什么焊接问题？</span></label>
+            <label id="kb-label" for="kb-query"><span data-l="en">Which weld imperfection would you like to assess?</span><span data-l="zh">你想核对哪种焊缝缺欠？</span></label>
             <button class="kb-lock" id="kb-lock" type="button"><span data-l="en">Lock</span><span data-l="zh">锁定</span></button>
           </div>
-          <p class="kb-hint" id="kb-hint"><span data-l="en">For a project-specific question, you can add the steel grade, plate thickness or applicable standard.</span><span data-l="zh">如果涉及具体工程，可以补充钢级、板厚或适用规范。</span></p>
+          <p class="kb-hint" id="kb-hint"><span data-l="en">For an ISO 5817:2023 acceptance check, include the specified quality level, weld type, plate thickness and measured dimensions.</span><span data-l="zh">按 ISO 5817:2023 判断能否验收时，请注明项目要求的质量等级、焊缝类型、板厚和实测尺寸。</span></p>
           <textarea id="kb-query" aria-describedby="kb-hint" required minlength="2" maxlength="300"></textarea>
           <div class="kb-actions">
             <button class="kb-submit" type="submit"><span data-l="en">Ask</span><span data-l="zh">提问</span></button>
@@ -166,9 +166,11 @@
         <div class="kb-examples" role="group" aria-labelledby="kb-examples-title">
           <p id="kb-examples-title"><span data-l="en">Try a question</span><span data-l="zh">试问一下</span></p>
           <div class="kb-example-list">
-            <button class="kb-example" type="button"><span data-l="en">Who retains responsibility for welding coordination?</span><span data-l="zh">焊接协调最终由谁负责？</span></button>
-            <button class="kb-example" type="button"><span data-l="en">Must operator qualification testing follow a WPS?</span><span data-l="zh">操作人员资格试验必须依据 WPS 吗？</span></button>
-            <button class="kb-example" type="button"><span data-l="en">How often must operator qualification validity be confirmed?</span><span data-l="zh">操作人员资格证多久确认一次有效性？</span></button>
+            <button class="kb-example" type="button"><span data-l="en">Can microcracks be accepted?</span><span data-l="zh">微观裂纹能验收吗？</span></button>
+            <button class="kb-example" type="button"
+              data-query-en="Under ISO 5817:2023, does a 2.1 mm surface pore pass level C in a fillet weld with a nominal plate thickness of 16 mm and an actual throat thickness of 12 mm?"
+              data-query-zh="一条 C 级角焊缝，板厚 16 mm，实测焊喉厚度 12 mm，表面气孔最大尺寸 2.1 mm。按 ISO 5817:2023，能验收吗？"><span data-l="en">Does a 2.1 mm surface pore pass?</span><span data-l="zh">2.1 mm 的表面气孔能验收吗？</span></button>
+            <button class="kb-example" type="button"><span data-l="en">When should two pore clusters be assessed together?</span><span data-l="zh">两簇气孔什么时候要合并评定？</span></button>
           </div>
         </div>
       </section>

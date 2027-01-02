@@ -206,10 +206,10 @@
     const first = matches[0];
     if (!data.covered || !data.answer?.trim()) {
       showStatus(
-        "There is not enough material to answer this question yet.",
-        "现有资料不足以回答这个问题。",
-        "Describe what you observed and where it appeared. For an acceptance check, include the applicable quality level and measurements.",
-        "可以说说你看到了什么、出现在什么位置。若要判断是否超限，可以提供适用等级和实测值。"
+        "No answer found in the current knowledge base.",
+        "知识库暂未找到适用的答案。",
+        "This knowledge base covers ISO 5817:2023 weld imperfections and acceptance limits. Describe the imperfection and where it was found, or give the relevant Table 1 item.",
+        "本知识库收录 ISO 5817:2023 焊缝缺欠和验收限值。请描述缺欠及其位置，或直接给出表 1 的条目。"
       );
       return;
     }
@@ -339,7 +339,8 @@
   window.addEventListener("pagehide", lock);
   for (const button of examples) {
     button.addEventListener("click", () => {
-      input.value = button.querySelector(isZh() ? '[data-l="zh"]' : '[data-l="en"]').textContent;
+      const language = isZh() ? "zh" : "en";
+      input.value = button.getAttribute(`data-query-${language}`) ?? button.querySelector(`[data-l="${language}"]`).textContent;
       render(input.value);
     });
   }

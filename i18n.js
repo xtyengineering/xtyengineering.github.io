@@ -14,8 +14,8 @@
     ["AI知识库", "AI knowledge base"],
     ["AI 知识库（需密码）", "AI Knowledge Base (Password Required)"],
     ["焊接AI知识库", "Welding AI Knowledge Base"],
-    ["查阅焊接问题的回答及参考来源。访问需要密码。", "Ask a welding question and check the sources. Access password required."],
-    ["输入焊接问题，查看 AI 回答及引用来源。", "Ask a welding question and see the AI answer with its sources."],
+    ["按 ISO 5817:2023 查询焊缝缺欠和验收限值。访问需要密码。", "Check weld imperfections and acceptance limits under ISO 5817:2023. Access password required."],
+    ["按 ISO 5817:2023 查询焊缝缺欠、质量等级和验收限值。", "Check weld imperfections, quality levels and acceptance limits under ISO 5817:2023."],
     ["需密码访问", "Password required"],
     ["输入问题，从5个经过核对的焊接主题中检索答案，并返回适用边界和原文链接。首版完全在浏览器运行，不上传数据。", "Ask a question and retrieve an answer, scope and source links from five reviewed welding topics. The first version runs entirely in the browser and uploads no data."],
     ["低成本知识库体验版", "Low-cost knowledge-base prototype"],
@@ -386,7 +386,7 @@
   ]);
 
   const titles = {
-    "knowledge-base.html": ["Welding Q&A · XIAO Tingyu", "焊接技术问答 · XIAO Tingyu"],
+    "knowledge-base.html": ["ISO 5817 Weld Imperfection Assessment · XIAO Tingyu", "ISO 5817 焊缝缺欠评定 · XIAO Tingyu"],
     "index.html": ["XIAO Tingyu · Welding & High-Strength Steel", "XIAO Tingyu · 焊接与高强钢"],
     "blog.html": ["Welding Engineering Blog · XIAO Tingyu", "焊接工程博客 · XIAO Tingyu"],
     "blog-weldability.html": ["Weldability & Metallurgy · XIAO Tingyu", "可焊性与冶金 · XIAO Tingyu"],
