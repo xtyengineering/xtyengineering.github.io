@@ -132,6 +132,7 @@
     const zh = language === "zh";
     const format = value => formatAnswer(value, referenceCount, true);
     const context = detail.context?.trim();
+    const isAreaCalculation = detail.annex && detail.rows.length > 0 && detail.rows.every(row => /附录 A|\bAnnex A\b/i.test(row.reference ?? ""));
     const location = row => {
       if (row.reference) return row.reference;
       const item = zh ? `表 1 第 ${row.item} 项` : `Table 1, item ${row.item}`;
@@ -145,7 +146,7 @@
       : [["Surface imperfections", "Surface imperfections"], ["Internal imperfections", "Internal imperfections"]]);
     const itemHeadings = zh ? { "1": "表面缺欠", "2": "内部缺欠" } : { "1": "Surface imperfections", "2": "Internal imperfections" };
     const gradeTable = table => {
-      const grades = ["D", "C", "B"];
+      const grades = table.grades ?? ["D", "C", "B"];
       const hasSources = table.rows.some(({ source }) => source);
       return `${table.conditions ? `<p class="kb-grade-conditions">${format(table.conditions)}</p>` : ""}
         <table class="kb-review-table kb-grade-table${hasSources ? " kb-grade-table-sourced" : ""}" aria-label="${zh ? "质量等级限值" : "Quality level limits"}">
@@ -186,7 +187,7 @@
     const entries = detail.rows.some(row => row.gradeTable) ? gradeEntries() : detail.forceTable || detail.rows.length > 1
       ? `<table class="kb-review-table" aria-label="${zh ? "ISO 5817 缺欠验收对照" : "ISO 5817 imperfection acceptance"}">
           <thead><tr><th scope="col">${detail.annex ? (zh ? "核查项目与来源" : "Check and reference") : (zh ? "缺欠与标准位置" : "Imperfection and reference")}</th>
-          <th scope="col">${zh ? "等级判定与备注" : "Acceptance and conditions"}</th></tr></thead>
+          <th scope="col">${isAreaCalculation ? (zh ? "计算依据" : "Calculation basis") : (zh ? "等级判定与备注" : "Acceptance and conditions")}</th></tr></thead>
           ${tableBodies()}
         </table>`
       : detail.rows.map(row => `<section class="kb-review-single"><h3>${format(row.name)}</h3>
@@ -196,7 +197,7 @@
           ${row.note ? `<p class="kb-row-note">${format(row.note)}</p>` : ""}</section>`).join("");
     return `<div class="kb-review" lang="${zh ? "zh-CN" : "en"}">
       ${detail.assessment ? `<p class="kb-assessment">${format(detail.assessment)}</p>` : ""}
-      <p>${format(detail.lead)}</p>${entries}
+      ${detail.lead ? `<p>${format(detail.lead)}</p>` : ""}${entries}
       ${context ? `<p class="kb-scope">${format(context)}</p>` : ""}
     </div>`;
   };
@@ -253,7 +254,8 @@
 
       const original = await answerFor(search, search.originalLanguage, current);
       if (!original.data?.covered || session !== current || activeSearch !== search) return original;
-      if (original.data.generated && !original.data.reviewed && original.data.answer && original.data.matches?.length) {
+      const hasStandardRefs = original.data.matches?.some(item => /\bISO (?:5817|6520)\b/i.test(item.source?.page ?? ""));
+      if (original.data.generated && !original.data.reviewed && !hasStandardRefs && original.data.answer && original.data.matches?.length) {
         const translated = await requestAnswer("translate", current, {
           answerText: original.data.answer,
           answerLanguage: language
