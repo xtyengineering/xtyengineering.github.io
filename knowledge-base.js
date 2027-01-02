@@ -2,19 +2,29 @@
   const escapeHtml = value => value.replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
   const bilingual = (en, zh) =>
     `<span data-l="en">${escapeHtml(en)}</span><span data-l="zh">${escapeHtml(zh)}</span>`;
-  const formatAnswer = (value, referenceCount) => escapeHtml(value)
-    .replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, "($1) / ($2)")
-    .replace(/\\text\{([^{}]+)\}/g, "$1")
-    .replace(/\\times/g, "×")
-    .replace(/\\eta/g, "η")
-    .replace(/\$/g, "")
-    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-    .replace(/^[ \t]*[*-][ \t]+/gm, "• ")
-    .replace(/\[(\d+)\]/g, (citation, number) =>
-      Number(number) > 0 && Number(number) <= referenceCount
-        ? `<a class="kb-citation" href="#kb-source-${Number(number)}">${citation}</a>`
-        : citation
-    );
+  // ISO 5817 uses subscripts for these variables. The item labels a1 and a2 stay on the baseline.
+  const iso5817Variable = /(?<![A-Za-z_])(?:a_?A|d_?A(?:[C12]|,[ \t]*max)?|[lw](?:_?p|ₚ)|[Adhlzα]_?[1-4₁-₄])(?![A-Za-z0-9_])/g;
+  const formatIso5817Symbols = value => value.replace(iso5817Variable, symbol => {
+    const normalized = symbol.replace("_", "").normalize("NFKC");
+    const subscript = normalized.slice(1).replace(/,[ \t]*/, ", ");
+    return `<span class="kb-symbol"><var>${normalized[0]}</var><sub>${subscript}</sub></span>`;
+  });
+  const formatAnswer = (value, referenceCount, iso5817 = false) => {
+    const escaped = escapeHtml(value);
+    return (iso5817 ? formatIso5817Symbols(escaped) : escaped)
+      .replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, "($1) / ($2)")
+      .replace(/\\text\{([^{}]+)\}/g, "$1")
+      .replace(/\\times/g, "×")
+      .replace(/\\eta/g, "η")
+      .replace(/\$/g, "")
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/^[ \t]*[*-][ \t]+/gm, "• ")
+      .replace(/\[(\d+)\]/g, (citation, number) =>
+        Number(number) > 0 && Number(number) <= referenceCount
+          ? `<a class="kb-citation" href="#kb-source-${Number(number)}">${citation}</a>`
+          : citation
+      );
+  };
 
   const sourceUrl = value => {
     if (!value) return "";
@@ -120,7 +130,7 @@
 
   const renderReviewedAnswer = (detail, language, referenceCount) => {
     const zh = language === "zh";
-    const format = value => formatAnswer(value, referenceCount);
+    const format = value => formatAnswer(value, referenceCount, true);
     const context = detail.context?.trim();
     const location = row => {
       if (row.reference) return row.reference;
@@ -137,14 +147,13 @@
     const gradeTable = table => {
       const grades = ["D", "C", "B"];
       const hasSources = table.rows.some(({ source }) => source);
-      const gradeText = value => format(value).replace(/\baA\b/g, "a<sub>A</sub>");
-      return `${table.conditions ? `<p class="kb-grade-conditions">${gradeText(table.conditions)}</p>` : ""}
+      return `${table.conditions ? `<p class="kb-grade-conditions">${format(table.conditions)}</p>` : ""}
         <table class="kb-review-table kb-grade-table${hasSources ? " kb-grade-table-sourced" : ""}" aria-label="${zh ? "质量等级限值" : "Quality level limits"}">
           <thead><tr><th scope="col">${zh ? "核查项目" : "Check"}</th>
             ${grades.map(grade => `<th scope="col">${zh ? `${grade} 级` : `Level ${grade}`}</th>`).join("")}
             ${hasSources ? `<th scope="col" class="kb-grade-source">${zh ? "判据出处" : "Source"}</th>` : ""}</tr></thead>
-          <tbody>${table.rows.map(({ criterion, levels, source }) => `<tr><th scope="row">${gradeText(criterion)}</th>
-            ${grades.map(grade => `<td>${gradeText(levels[grade])}</td>`).join("")}
+          <tbody>${table.rows.map(({ criterion, levels, source }) => `<tr><th scope="row">${format(criterion)}</th>
+            ${grades.map(grade => `<td>${format(levels[grade])}</td>`).join("")}
             ${hasSources ? `<td class="kb-grade-source">${source ? escapeHtml(source) : ""}</td>` : ""}</tr>`).join("")}</tbody>
         </table>`;
     };
@@ -222,10 +231,11 @@
       </li>`;
     }).join("");
     const scope = data.scope || matches[citationNumbers[0] - 1]?.scope || first?.scope || {};
+    const iso5817 = matches.some(item => /\bISO 5817\b/.test(item.source?.page ?? ""));
     result.innerHTML = `<article class="kb-answer">
       <h2>${bilingual("Answer", "回答")}</h2>
       ${data.reviewed ? renderReviewedAnswer(data.reviewed, language, matches.length) : `
-        <p class="kb-answer-main" lang="${language === "zh" ? "zh-CN" : "en"}">${formatAnswer(data.answer, matches.length)}</p>
+        <p class="kb-answer-main" lang="${language === "zh" ? "zh-CN" : "en"}">${formatAnswer(data.answer, matches.length, iso5817)}</p>
         ${scope.en || scope.zh ? `<p class="kb-scope"><strong>${bilingual("When this applies: ", "适用条件：")}</strong>${bilingual(scope.en || scope.zh, scope.zh || scope.en)}</p>` : ""}`}
       ${references ? `<section class="kb-sources" aria-labelledby="kb-sources-title">
         <h3 id="kb-sources-title">${bilingual("References", "参考来源")}</h3>
